@@ -44,6 +44,8 @@ dun upgrade verify-data
 
 [`v1.1.6-helper.5-rc.1`](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5-rc.1) 是预发行版。以下步骤适用于已运行 helper.4 的服务器。建议先在一台 VPS 上验证，保留原协议和订阅，逐步确认后再试其他机器。
 
+本候选版使用 Go 1.26.12 构建，包含标准库 HTTP 处理和反向代理的安全修复。VPS 使用预编译文件，无需安装或升级 Go。
+
 ### 升级并检查原有服务
 
 在 root 终端运行以下命令。升级前若数据检查失败，应先排查原因。

@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  RELEASE_GO_VERSION: '1.26.11'
+  RELEASE_GO_VERSION: '1.26.12'
   GOTOOLCHAIN: local
 
 jobs:
@@ -254,7 +254,9 @@ jobs:
             cat > release-notes.md <<'EOF'
           ## Shadowsocks 2022 多用户候选版
 
-          本版用于生产验收。GitHub Latest 和 `dun upgrade latest` 仍提供正式版 `v1.1.6-helper.4`。发行文件由 Go 1.26.11 构建，包含 Linux amd64 和 arm64 静态二进制、安装器、兼容性清单和 SHA256 校验值。
+          本版用于生产验收。GitHub Latest 和 `dun upgrade latest` 仍提供正式版 `v1.1.6-helper.4`。本版提供 Linux amd64 和 arm64 静态二进制、安装器、兼容性清单和 SHA256 校验值。
+
+          使用 Go 1.26.12 构建，包含 Go 标准库的 [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052)、[GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051)、[GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049) 和 [GO-2026-7037](https://pkg.go.dev/vuln/GO-2026-7037) 安全修复。
 
           - 主菜单新增 `24. 安装 Shadowsocks 2022`，也可运行 `dun install ss2022`。SS2022 默认关闭，升级和 `dun install all` 均不会自动启用。
           - 使用 `2022-blake3-aes-128-gcm` 和每个用户独立的密钥。菜单、CLI 和 HTTPS API 共用原有的用户授权、到期撤销和订阅机制。原有额外用户不会自动获得新协议授权。

@@ -630,7 +630,7 @@ func menu(st *State, initialize func() *State, nat *natOriginMenuUI) {
 			nat.run(st)
 			continue
 		case "23":
-			userMenu()
+			userMenu(runUserRequest)
 			continue
 		}
 		if n, err := strconv.Atoi(choice); err != nil || n < 1 || n > 24 || strconv.Itoa(n) != choice {

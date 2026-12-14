@@ -12,6 +12,44 @@ import (
 	"time"
 )
 
+func TestCurrentSBConfigPreservesManagedMode(t *testing.T) {
+	t.Parallel()
+	store, st, _ := testUserStore(t)
+	before, n, managed, err := store.currentSBConfig(st)
+	if err != nil || n != 1 || managed {
+		t.Fatal("expected a single default WS account")
+	}
+	now := time.Now().UTC()
+	for _, change := range []UserRequest{
+		{Action: "add", Name: "alice"},
+		{Action: "disable", User: "alice"},
+		{Action: "add", Name: "expired", Expires: "2020-01-01"},
+	} {
+		if _, err := store.request(change, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after, n, managed, err := store.currentSBConfig(st)
+	if err != nil || n != 1 || !managed || !bytes.Equal(before, after) {
+		t.Fatal("disabled and expired users must retain managed recovery without live credentials")
+	}
+	if err := os.WriteFile(store.journal, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _, _, err := store.currentSBConfig(st); err == nil || cfg != nil {
+		t.Fatal("configuration generation ignored an interrupted transaction")
+	}
+	if err := os.Remove(store.journal); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(store.registry, []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _, _, err := store.currentSBConfig(st); err == nil || cfg != nil {
+		t.Fatal("configuration generation ignored damaged user data")
+	}
+}
+
 func TestUserStoreRetriesPersistAcrossRestart(t *testing.T) {
 	t.Parallel()
 	store, st, runtime := testUserStore(t)

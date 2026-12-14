@@ -2,6 +2,16 @@
 
 [原始审计](audit-report.md) · [专项优化前后对比](optimization-report.md)
 
+## 用户配置准备
+
+`helper.5` 在安装、删除或修改入站时，以同一次读取的用户库生成 sing-box 配置，并判断是否需要受管用户的恢复保护。基准使用临时用户库和 Reality、AnyTLS、Hysteria2 入站，分别构造 0、10、50、100 个额外用户。时间包含校验用户数据和生成配置，不含写盘、重启服务或代理流量。
+
+```sh
+go test -run '^$' -bench '^BenchmarkPerfPrepareSBConfig$' -cpu=1 -count=5 -benchtime=800ms -benchmem .
+```
+
+本地 Linux amd64、Go 1.26.12 下，100 个额外用户时，五轮中位耗时从 2.79 ms 降到 1.68 ms，每次分配从 674 KiB 降到 477 KiB。对照组在生成配置后执行候选版原有的第二次用户库读取和校验。上面的命令用于跟踪当前实现。
+
 ## 完整进程与低资源测试
 
 在专用 Linux 测试机上运行。运行器使用 Go、Python 3、Git、util-linux、iproute2、e2fsprogs 和 systemd 的用户态工具。它从 Git 归档构建两版 dun，使用同一个已下载的 sing-box，并在私有网络、进程及挂载命名空间中创建测试配置。低资源实验需要 cgroup v2、loop 设备和启用的 Swap。生产 VPS 继续使用预编译发行版。

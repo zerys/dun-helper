@@ -430,6 +430,21 @@ func TestOpenRCIntegration(t *testing.T) {
 	if err != nil || len(reg.Users) != 1 || reg.Users[0].SS2022Key == "" || !bytes.Contains(readFixture(sbConf), []byte(reg.Users[0].SS2022Key)) {
 		t.Fatal("SS2022 managed credential was not applied")
 	}
+	edit := exec.CommandContext(ctx, selfPath)
+	edit.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	edit.Stdin = strings.NewReader("23\n8\nss-account\nws,ss2022\n0\n0\n")
+	prompt, err := edit.CombinedOutput()
+	if err != nil || !bytes.Contains(prompt, []byte("当前授权：ss2022")) ||
+		!bytes.Contains(prompt, []byte("可用协议：ws,ss2022")) || bytes.Contains(prompt, []byte("all、none")) {
+		t.Fatal("the installed user menu did not show current and available protocols")
+	}
+	updated, err := userRegistryFromDisk()
+	if err != nil || len(updated.Users) != 1 || strings.Join(updated.Users[0].Protocols, ",") != "ws,ss2022" ||
+		updated.Users[0].SS2022Key != reg.Users[0].SS2022Key || !bytes.Contains(readFixture(sbConf), []byte(reg.Users[0].WSUUID)) ||
+		!bytes.Contains(readFixture(sbConf), []byte(reg.Users[0].SS2022Key)) {
+		t.Fatal("changing protocols via the user menu lost a key or failed to update sing-box")
+	}
+	t.Log("OpenRC verified the installed protocol menu and preserved the existing SS2022 key")
 	invoke(selfPath, "user", "delete", "ss-account")
 	invoke(selfPath, "remove", "ss2022")
 	if !bytes.Equal(state, readFixture(statePath)) || !bytes.Equal(conf, readFixture(sbConf)) ||

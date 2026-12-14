@@ -213,11 +213,12 @@ func tryConfig(st *State) error {
 		return err
 	}
 	defer unlock()
-	b, _, err := currentSBConfig(st)
+	store := systemUserStore()
+	b, _, _, err := store.currentSBConfig(st)
 	if err != nil {
 		return err
 	}
-	return systemUserStore().check(b)
+	return store.check(b)
 }
 
 // 先 check 再替换，检查不过旧配置不动
@@ -231,7 +232,7 @@ func applyAll(st *State) {
 	}
 	defer unlock()
 	store := systemUserStore()
-	b, n, err := currentSBConfig(st)
+	b, n, hasUsers, err := store.currentSBConfig(st)
 	if err != nil {
 		die("%v", err)
 	}
@@ -243,11 +244,7 @@ func applyAll(st *State) {
 	if err := st.saveLocked(); err != nil {
 		die("%v", err)
 	}
-	users, err := store.readUsers()
-	if err != nil {
-		die("%v", err)
-	}
-	managed := len(users.Users) != 0 || exists(store.expiryStop)
+	managed := hasUsers || exists(store.expiryStop)
 	if managed && (store.active() || n != 0) {
 		if err := writeNATOriginFile(store.expiryStop, []byte("restart\n"), 0600); err != nil {
 			die("无法记录 sing-box 待应用的用户配置")
@@ -327,15 +324,17 @@ func applyAll(st *State) {
 	}
 }
 
-func currentSBConfig(st *State) ([]byte, int, error) {
-	if err := systemUserStore().checkJournal(); err != nil {
-		return nil, 0, err
+// 配置和受管用户标志必须来自同一份已校验的用户库，包括已禁用和已过期的账号。
+func (s userStore) currentSBConfig(st *State) (config []byte, inbounds int, hasUsers bool, err error) {
+	if err := s.checkJournal(); err != nil {
+		return nil, 0, false, err
 	}
-	users, err := userRegistryFromDisk()
+	data, err := s.readUsers()
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
-	return marshalSBConfig(st, users, time.Now().UTC())
+	config, inbounds, err = marshalSBConfig(st, &data.UserRegistry, time.Now().UTC())
+	return config, inbounds, len(data.Users) != 0, err
 }
 
 // ── Hysteria2 端口跳跃 ───────────────────────────────

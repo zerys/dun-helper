@@ -145,6 +145,22 @@ func perfAPIRequest(api *userAPIHandler, token string, replenish bool) int {
 	return w.Code
 }
 
+// Measure only loading the protected registry and preparing the in-memory
+// configuration. Service restarts and disk writes are deliberately excluded.
+func BenchmarkPerfPrepareSBConfig(b *testing.B) {
+	for _, count := range perfUserCounts {
+		b.Run(fmt.Sprintf("users_%d", count), func(b *testing.B) {
+			f := makePerfUserFixture(b, count)
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, n, managed, err := f.store.currentSBConfig(f.state); err != nil || n != 3 || managed != (count > 0) {
+					b.Fatalf("prepare sing-box configuration: %v", err)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkPerfUserRegistry(b *testing.B) {
 	for _, count := range perfUserCounts {
 		b.Run(fmt.Sprintf("users_%d", count), func(b *testing.B) {

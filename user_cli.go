@@ -11,7 +11,7 @@ const userCLIHelp = `dun user status [USER]
 dun user add [NAME] [--protocols reality,ws,anytls,hy2,ss2022] [--expires VALUE]
 dun user disable|enable|delete|links USER
 dun user set-expire USER permanent|30|+30|-10|YYYY-MM-DD|RFC3339
-dun user set-protocols USER all|none|reality,ws,anytls,hy2,ss2022
+dun user set-protocols USER all|reality,ws,anytls,hy2,ss2022
 dun user check-downgrade
 dun api status|enable|rotate|disable|help`
 
@@ -100,6 +100,7 @@ func parseUserCLI(args []string) (UserRequest, error) {
 }
 
 func splitUserProtocols(raw string) []string {
+	// 保留旧脚本显式清空授权的用法。菜单中暂停访问用「禁用用户」。
 	if strings.EqualFold(raw, "none") {
 		return []string{}
 	}
@@ -113,7 +114,60 @@ func printUserResponse(resp UserResponse) error {
 	return enc.Encode(resp)
 }
 
-func userMenu() {
+// 从同一次只读查询取得已安装协议和当前授权，等待输入时不持有配置锁。
+func askUserProtocols(req *UserRequest, users []UserInfo) bool {
+	var available []string
+	var current *UserInfo
+	for i := range users {
+		u := &users[i]
+		if u.Protected {
+			available = u.Protocols
+		} else if u.ID == req.User || strings.EqualFold(u.Name, req.User) {
+			current = u
+		}
+	}
+	if len(available) == 0 {
+		warn("暂无可用协议，请先在主菜单安装入站协议")
+		return false
+	}
+	def := "all"
+	if req.Action == "set_protocols" {
+		if userIsDefault(req.User) {
+			warn("%v", errUserProtected)
+			return false
+		}
+		if current == nil {
+			warn("%v", errUserNotFound)
+			return false
+		}
+		// 交互期间若同名账号被删除重建，不把旧授权应用到新账号。
+		req.User = current.ID
+		grants := strings.Join(current.Protocols, ",")
+		if grants == "" {
+			grants = "无"
+		}
+		info("%s 当前授权：%s", current.Name, grants)
+		info("设置会替换原授权。暂停访问请选择「4. 禁用用户」")
+		def = "0"
+	}
+	info("可用协议：%s", strings.Join(available, ","))
+	for {
+		raw := ask("选择协议（all 全部，多个用逗号分隔，0 返回）", def)
+		if raw == "0" {
+			return false
+		}
+		// 展开为刚刚展示的列表，避免等待输入时新安装的协议被意外授权。
+		protocols, err := requestedUserProtocols(strings.Split(strings.ReplaceAll(raw, "，", ","), ","), available)
+		if err == nil {
+			req.Protocols = protocols
+			return true
+		}
+		warn("请输入上方列出的协议名或 all，协议名不能重复")
+		def = "0"
+	}
+}
+
+func userMenu(request func(UserRequest) (UserResponse, error)) {
 	for {
 		hr()
 		info("用户管理")
@@ -136,9 +190,6 @@ func userMenu() {
 			if req.Name == "自动" {
 				req.Name = ""
 			}
-			protocols := ask("可用协议 reality,ws,anytls,hy2,ss2022（逗号分隔）", "all")
-			req.Protocols = splitUserProtocols(protocols)
-			req.Expires = ask("有效期（天数、UTC 到期时间或 permanent）", "permanent")
 		default:
 			actions := map[int]string{1: "status", 3: "disable", 4: "enable", 5: "delete", 6: "set_expire", 7: "set_protocols", 8: "links"}
 			req.Action = actions[i]
@@ -155,15 +206,21 @@ func userMenu() {
 					continue
 				}
 			}
-			if req.Action == "set_protocols" {
-				raw := ask("可用协议（all、none 或逗号分隔，0 返回）", "0")
-				if raw == "0" {
-					continue
-				}
-				req.Protocols = splitUserProtocols(raw)
+		}
+		if req.Action == "add" || req.Action == "set_protocols" {
+			status, err := request(UserRequest{Action: "status"})
+			if err != nil {
+				warn("%v", err)
+				continue
+			}
+			if !askUserProtocols(&req, status.Users) {
+				continue
 			}
 		}
-		resp, err := runUserRequest(req)
+		if req.Action == "add" {
+			req.Expires = ask("有效期（天数、UTC 到期时间或 permanent）", "permanent")
+		}
+		resp, err := request(req)
 		if err == nil {
 			err = printUserResponse(resp)
 		}

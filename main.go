@@ -103,7 +103,7 @@ func firstSetup() *State {
 		}
 	}
 	// 升级 dun 以后配置格式可能变了，对不上就按新版本重新生成；检查不过就先用旧的，别把命令行卡死
-	if want, n, err := currentSBConfig(st); err != nil {
+	if want, n, _, err := systemUserStore().currentSBConfig(st); err != nil {
 		warn("无法核对当前 sing-box 配置：%v", err)
 	} else if n > 0 {
 		if cur, _ := os.ReadFile(sbConf); !bytes.Equal(cur, want) {

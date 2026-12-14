@@ -10,11 +10,11 @@ dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、
 
 主菜单 `19` 和 `dun upgrade` 提供检查、更新和回滚。仓库切换由 `v1.1.5-podman.8` 衔接，之后从 `zerys/dun-helper` 读取发行版。兼容升级可保持现有 NAT 回源启用。`dun update` 仍用于更新 sing-box。[升级、迁移与回滚](docs/upgrade.md)
 
-### 可选的 Shadowsocks 2022（候选版）
+### 可选的 Shadowsocks 2022
 
-[`v1.1.6-helper.5-rc.1` 预发行版](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5-rc.1) 增加了主菜单 `24. 安装 Shadowsocks 2022`。已安装 helper.4 的用户可通过 `dun upgrade install v1.1.6-helper.5-rc.1` 试用。[升级、验收及安全回滚](docs/upgrade.md#ss2022-候选版验收)
+[`v1.1.6-helper.5` 正式版](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5) 支持 SS2022 多用户。运行 `dun`，选择 `24. 安装 Shadowsocks 2022`，或执行 `dun install ss2022`。[升级、验证及安全回滚](docs/upgrade.md#ss2022-升级与验证)
 
-GitHub Latest 仍指向正式版 `v1.1.6-helper.4`。升级不会自动开启 SS2022，菜单 `4` 和 `dun install all` 仍只安装原来的三个协议。
+升级不会自动开启 SS2022，菜单 `4` 和 `dun install all` 仍只安装原来的三个协议。已安装候选版的服务器可沿用现有端口、用户密钥和订阅，无需重新安装协议。
 
 SS2022 使用 `2022-blake3-aes-128-gcm` 和多用户密钥，直连 VPS 公网 IP。无需域名、证书或 Cloudflare 凭据。客户端须支持 Shadowsocks 2022 多用户模式，双方系统时间需同步。安全组需放行同一端口的 **TCP 和 UDP**。使用 NAT 时，将同一个外网端口的 TCP 和 UDP 转发到所选的监听端口，避开已有的端口映射。
 
@@ -28,17 +28,19 @@ dun user links alice
 
 单独安装时可获取 `ss://` 链接、二维码和本地 Mihomo 配置。已有 Reality 或 CF WS 订阅站点时，也会在授权用户的订阅中提供 SS2022 节点。安装后已有额外用户的授权不变。[给现有用户授权和轮换密钥](docs/users.md#ss2022-授权)
 
+在 `23. 用户管理` 中选择 `3. 新增用户` 或 `8. 设置可用协议`，菜单会列出本机已安装的协议。输入 `all` 选择全部，或输入 `ws,ss2022` 这样的列表。编辑时会显示当前授权，保存会替换整份列表。临时暂停访问用 `4. 禁用用户`，恢复时保留原授权和密钥。[用户菜单说明](docs/users.md#选择可用协议)
+
 通过菜单 `10` 改端口，`11` 重置密钥，`12` 或 `dun remove ss2022` 卸载。变更入站会重启 sing-box，现有连接可能短暂中断。
 
 ## 安装和迁移
 
-正式版 `v1.1.6-helper.4` 提供 Linux amd64 和 arm64 二进制。尚未安装 dun 的服务器可使用 GitHub **Latest** 的安装器。以 root 身份在交互式终端运行。Alpine 可用默认 Shell 下载安装脚本。[正式发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.4) · [Alpine 安装命令](docs/upgrade.md#alpine-openrc)
+正式版 `v1.1.6-helper.5` 提供 Linux amd64 和 arm64 二进制。尚未安装 dun 的服务器可使用 GitHub **Latest** 的安装器。以 root 身份在交互式终端运行。Alpine 可用默认 Shell 下载安装脚本。[正式发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5) · [Alpine 安装命令](docs/upgrade.md#alpine-openrc)
 
 ```bash
 bash <(curl -fsSL https://github.com/zerys/dun-helper/releases/latest/download/install.sh)
 ```
 
-已运行 `v1.1.6-helper.4-rc.1` 或其他兼容增强版的系统，可以检查并升级到正式版。更早的候选版或桥接版按升级指南选择路径。[升级条件](docs/upgrade.md#候选版与正式版)
+已运行 `v1.1.6-helper.5-rc.1`、`v1.1.6-helper.4` 或其他兼容增强版的系统，可以检查并升级到正式版。更早的候选版或桥接版按升级指南选择路径。[升级条件](docs/upgrade.md#候选版与正式版)
 
 ```bash
 dun upgrade check
@@ -47,7 +49,7 @@ dun upgrade latest
 
 已有官方原版 `1.1.5` 或 `1.1.6` 的系统使用安装器的 `--migrate`，沿用现有节点和订阅。旧 Podman 版本先安装桥接版 `.8`。旧候选版 `v1.1.6-helper.1-rc.1` 的内置升级仅支持 systemd，运行它的 Alpine 使用引导升级。[原版迁移](docs/upgrade.md#从上游原版迁移) · [Podman 仓库迁移](docs/upgrade.md#从-podman-版本迁移) · [Alpine 引导升级](docs/upgrade.md#alpine-openrc)
 
-安装器和自升级自动选择本机架构。`v1.1.6-helper.4` 改善受管用户订阅性能，减少重复的 sing-box 重启，并在停用独立 HTTPS API 后释放监听端口。性能优化候选版已在 Netcup Debian 和 Podman NAT 两台 amd64 生产 VPS 验收通过。生产验收跳过了订阅缓存专项自动化，独立 HTTPS API 的生产专项及本版 ARM64 真机验收仍待完成。对应的本地测试和 CI 已通过。项目进入稳定维护阶段，继续处理安全和稳定性问题。[性能优化报告](perf/optimization-report.md) · [生产验收](docs/upgrade.md#性能优化生产验收)
+安装器和自升级自动选择本机架构。项目继续处于稳定维护阶段，重点跟进上游兼容、安全修复和性能回归。`helper.4` 的订阅优化和生产验收范围见[性能优化报告](perf/optimization-report.md)与[生产验收记录](docs/upgrade.md#性能优化生产验收)。
 
 [发行列表](https://github.com/zerys/dun-helper/releases) · [版本选择与回滚](docs/upgrade.md) · [NAT 部署](docs/podman-nat.md) · [用户管理和 HTTPS API](docs/users.md)
 

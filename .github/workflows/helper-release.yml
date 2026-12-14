@@ -278,5 +278,37 @@ jobs:
           [验收及安全回滚](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5-rc.1/docs/upgrade.md#ss2022-候选版验收) · [用户授权与密钥](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5-rc.1/docs/users.md#ss2022-授权)
           EOF
           fi
+          if [[ "$GITHUB_REF_NAME" == v1.1.6-helper.5 ]]; then
+            cat > release-notes.md <<'EOF'
+          ## Shadowsocks 2022 与协议授权
+
+          dun-helper v1.1.6-helper.5 为正式版，提供 Go 1.26.12 构建的 Linux amd64 和 arm64 静态二进制、安装器、兼容性清单及 SHA256 校验值。
+
+          - 选择 `24. 安装 Shadowsocks 2022` 或运行 `dun install ss2022`。采用 `2022-blake3-aes-128-gcm` 和独立用户密钥，支持多用户、到期撤销、节点链接、订阅及 HTTPS API。升级和 `dun install all` 均不会自动启用 SS2022。
+          - 进入 `23. 用户管理`，新增用户和设置协议时只列出本机已安装的协议。编辑时会显示当前授权。输入 `all` 选择显示的全部协议，也可用中英文逗号分隔。保存会替换原授权，回车或 `0` 可退出编辑。
+          - 菜单不再提供 `none`。临时停用请选择 `4. 禁用用户`，恢复时保留原授权和密钥。已有命令行脚本和 API 的撤销操作保持兼容。
+          - 应用 sing-box 配置时复用本次操作已校验的用户数据，减少一次用户库读取和解析。配置锁、事务恢复、失效凭据撤销和服务检查继续生效。
+
+          **SS2022 直连会向获授权用户显示 VPS 公网 IP。** 请为同一端口放行或转发 TCP 和 UDP，并使用支持 SS2022 多用户密钥的客户端。安装、卸载或变更入站认证会重启 sing-box。
+
+          ## 升级与回滚
+
+          已安装 helper.4 或 helper.5-rc.1 的用户可在 root 终端运行以下命令。候选版已有 SS2022 可保持启用，无需重新申请证书、配置 NAT 或重新生成密钥。
+
+          ```sh
+          dun upgrade verify-data
+          dun upgrade latest
+          dun version
+          dun upgrade verify-data
+          dun upgrade list
+          ```
+
+          正式版已在隔离 Alpine/OpenRC 环境验证带 SS2022 的候选版升级与回滚，覆盖用户、订阅、API、原 WS 和本地 NAT TLS。TCP 和 UDP 使用真实 sing-box 回环验证。公网连通性和第三方客户端兼容性还取决于实际部署。
+
+          可用本地备份回滚至 helper.5-rc.1。若目标是 helper.4 或更旧版本，请先撤销相关用户的 SS2022 授权并卸载该协议，至少保留一个原有入站。
+
+          [安装与迁移](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/README.md#安装和迁移) · [用户菜单与授权](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/users.md#选择可用协议) · [升级、验证及安全回滚](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/upgrade.md#ss2022-升级与验证)
+          EOF
+          fi
           gh release create "$GITHUB_REF_NAME" dun-linux-amd64 dun-linux-arm64 SHA256SUMS DUN-COMPAT.json install.sh \
             --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" --title "$GITHUB_REF_NAME" --notes-file release-notes.md

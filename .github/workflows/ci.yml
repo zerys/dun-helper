@@ -126,7 +126,7 @@ jobs:
           test "$(go env GOARCH)" = "$ARCH"
           CGO_ENABLED=0 go test -c -o "$fixtures/dun.test" .
           # Exercise upgrade and rollback using the exact pre-SS2022 release.
-          successor=1.1.6-helper.5-rc.1
+          successor=1.1.6-helper.5
           case "$ARCH" in
             amd64) candidate_sha=f3fd90c11caeae3a3b76a1000b3099d0fb54fc2ed56fec798f80ef725a6cbb89 ;;
             arm64) candidate_sha=7c82a616eec0f1a090988ac545cbdd87856238737840778918176c84e2d00588 ;;

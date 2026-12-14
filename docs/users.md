@@ -2,7 +2,7 @@
 
 在 root 终端运行 `dun`，进入 `23. 用户管理`。这里可查看账号、添加用户、切换启用状态、删除用户、调整有效期和协议、获取节点及订阅，以及管理远程 API。主菜单 `22` 仍用于 NAT 回源管理。
 
-新增用户使用现有的 Reality、CF WS、AnyTLS 或 Hysteria2 入站。每个用户独立使用 UUID 或认证密码，有订阅站点时也会获得独立订阅 URL。监听地址、端口、域名、证书、Reality 服务端密钥、Cloudflare 规则及同一 Hysteria2 监听器的混淆参数由现有节点共用。`dun` 是受保护的原有账号，也可用 `default` 指定。该账号继续使用原有节点凭据和订阅地址。用户管理与 NAT 回源是独立功能，普通 VPS 或容器可直接在终端管理用户。
+新增用户使用现有的 Reality、CF WS、AnyTLS、Hysteria2 或 SS2022 入站。每个用户独立使用 UUID 或认证密码，有订阅站点时也会获得独立订阅 URL。监听地址、端口、域名、证书、Reality 服务端密钥、Cloudflare 规则及同一 Hysteria2 监听器的混淆参数由现有节点共用。`dun` 是受保护的原有账号，也可用 `default` 指定。该账号继续使用原有节点凭据和订阅地址。用户管理与 NAT 回源是独立功能，普通 VPS 或容器可直接在终端管理用户。
 
 ## 命令行管理
 
@@ -21,11 +21,30 @@ dun user links alice
 dun user delete alice
 ```
 
-`add` 省略名称时自动命名，省略协议时授权创建当时已安装的全部协议。新增协议后，可按需更新已有账号的授权列表。协议名称为 `reality`、`ws`、`anytls`、`hy2`，也可用 `all` 选择当前已安装的全部协议。最多可新增 256 个账号。用户名支持英文字母、数字、连字符和下划线，须以字母或数字开头，最多 48 字符，比较时忽略大小写。
+`add` 省略名称时自动命名，省略协议时授权创建当时已安装的全部协议。新增协议后，可按需更新已有账号的授权列表。协议名称为 `reality`、`ws`、`anytls`、`hy2`、`ss2022`，也可用 `all` 选择当前已安装的全部协议。最多可新增 256 个账号。用户名支持英文字母、数字、连字符和下划线，须以字母或数字开头，最多 48 字符，比较时忽略大小写。
 
-`links` 仅供 root 终端或通过管理 API 认证的管理员调用。它输出节点链接及可用的 v2rayN 和 Mihomo/Clash 订阅，请通过私密渠道交给对应用户。订阅 URL 本身是访问凭据。订阅沿用原有优选 IP 和格式。WS 安装时使用 Cloudflare WS 域名，否则使用 Reality 的 HTTPS 站点。只有 AnyTLS 或 Hysteria2 时可获取节点链接，订阅需要已有的 WS 或 Reality 站点。禁用、到期或删除后的订阅返回 HTTP 404。
+`links` 仅供 root 终端或通过管理 API 认证的管理员调用。它输出节点链接及可用的 v2rayN 和 Mihomo/Clash 订阅，请通过私密渠道交给对应用户。订阅 URL 本身是访问凭据。订阅沿用原有优选 IP 和格式。WS 安装时使用 Cloudflare WS 域名，否则使用 Reality 的 HTTPS 站点。只有 AnyTLS、Hysteria2 或 SS2022 时可获取节点链接，订阅需要已有的 WS 或 Reality 站点。禁用、到期或删除后的订阅返回 HTTP 404。
 
 当操作改变入站认证配置时，dun 校验新配置并重启 sing-box。短暂重启会断开该 sing-box 进程正在处理的代理连接。配置成功应用后，被禁用、删除或到期用户的旧凭据将无法重新认证。若人工操作报告应用失败，请按错误信息核查运行状态和回滚结果。
+
+### SS2022 授权
+
+[`v1.1.6-helper.5-rc.1` 候选版](upgrade.md#ss2022-候选版验收) 支持 `ss2022`。首次安装后，默认用户 `dun` 即可使用。为已有用户授权时，先用 `dun user status alice` 查看现有列表。**设置协议会替换整份授权列表**。例如 Alice 已有 Reality 和 WS，要保留这两项并加上 SS2022，可以执行以下命令。
+
+```sh
+dun user set-protocols alice reality,ws,ss2022
+dun user links alice
+```
+
+远程管理沿用 `POST /api/v1/users` 的认证、幂等和权限要求。同一操作的 JSON 请求体如下。
+
+```json
+{"action":"set_protocols","user":"alice","protocols":["reality","ws","ss2022"],"request_id":"alice-grant-ss2022-1"}
+```
+
+同一监听器的客户端使用共享服务端密钥和各自的用户密钥，按 `服务端密钥:用户密钥` 组合。只持有服务端密钥无法登录。请勿公开链接或订阅内容。禁用或到期会撤销认证，恢复或续期后可继续使用原链接。要单独换掉一个额外用户的 SS2022 密钥，先从其协议列表移除 `ss2022`，再重新授权。没有其他协议时可先设为 `none`。
+
+菜单 `11` 重置 SS2022 会更换服务端密钥和默认用户密钥，所有 SS2022 客户端都要刷新订阅或重新导入。卸载入站会保留用户的协议授权，重装时生成新服务端密钥。若不希望重装后恢复授权，请先从相应用户的协议列表移除 `ss2022`。
 
 ### 有效期
 
@@ -42,7 +61,7 @@ dun user delete alice
 
 ## 启用远程管理 API
 
-API 默认停用。普通 Debian KVM、LXC 和 Podman 可用 dun 自带的管理 HTTPS 监听器。已有可信 HTTPS 站点可通过 HTTPS 转发到本机管理监听器。仅安装 Reality、AnyTLS 或 Hysteria2 时同样适用。这两种接入方式用你提供的证书，管理流量独立于节点入站及 Cloudflare 配置。Cloudflare 相关权限仅适用于原有节点安装和 NAT HTTPS 接入。已有 Cloudflare NAT HTTPS 接入也可继续使用。
+API 默认停用。普通 Debian KVM、LXC 和 Podman 可用 dun 自带的管理 HTTPS 监听器。已有可信 HTTPS 站点可通过 HTTPS 转发到本机管理监听器。仅安装 Reality、AnyTLS、Hysteria2 或 SS2022 时同样适用。这两种接入方式用你提供的证书，管理流量独立于节点入站及 Cloudflare 配置。Cloudflare 相关权限仅适用于原有节点安装和 NAT HTTPS 接入。已有 Cloudflare NAT HTTPS 接入也可继续使用。
 
 各接入共用独立的管理 Token，dun 只保存 SHA256 摘要。启用或轮换时终端会显示一次新 Token，请存入密码管理器。轮换后旧 Token 失效。将 Token 放入 `Authorization: Bearer <API_TOKEN>` 请求头。它具有完整用户管理权限，仅由管理员保管。
 

@@ -380,6 +380,17 @@ func restoreUserFile(path string, file natOriginLocalFile) error {
 }
 
 func marshalSBConfig(st *State, users *UserRegistry, now time.Time) ([]byte, int, error) {
+	if err := st.validateSS2022(); err != nil {
+		return nil, 0, err
+	}
+	if st.SS2022 != nil && users != nil {
+		for i := range users.Users {
+			u := &users.Users[i]
+			if u.allows("ss2022", now) && !st.SS2022.acceptsUserKey(u.SS2022Key) {
+				return nil, 0, errors.New("SS2022 用户密钥无效或与服务端、默认用户重复")
+			}
+		}
+	}
 	config, n := sbConfigWithUsers(st, users, now)
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
@@ -411,7 +422,8 @@ func restartUserSingBox(st *State) error {
 	}
 	for attempt := 0; attempt < 15; attempt++ {
 		time.Sleep(200 * time.Millisecond)
-		if attempt >= 3 && svcActive(svcBox) && userListenPortsReady(ports) && (st.Hy2 == nil || udpOwner(st.Hy2.Port) == "ours") {
+		if attempt >= 3 && svcActive(svcBox) && userListenPortsReady(ports) &&
+			(st.Hy2 == nil || udpOwner(st.Hy2.Port) == "ours") && st.SS2022.ready(portOwner, udpOwner) {
 			return nil
 		}
 	}

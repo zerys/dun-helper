@@ -40,6 +40,54 @@ dun upgrade verify-data
 
 升级前后分别检查两个服务，使用 systemd 的 `systemctl is-active dun.service dun-sb.service` 或 OpenRC 的 `rc-service dun status` 和 `rc-service dun-sb status`。已启用 NAT 回源时，执行 `dun nat-origin status` 并用原客户端复测。已启用管理 API 时，执行 `dun api status`，再用原 Token 发起一个只读请求。[发行列表](https://github.com/zerys/dun-helper/releases) · [新机安装](../README.md#安装和迁移)
 
+## SS2022 候选版验收
+
+[`v1.1.6-helper.5-rc.1`](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5-rc.1) 是预发行版。以下步骤适用于已运行 helper.4 的服务器。建议先在一台 VPS 上验证，保留原协议和订阅，逐步确认后再试其他机器。
+
+### 升级并检查原有服务
+
+在 root 终端运行以下命令。升级前若数据检查失败，应先排查原因。
+
+```sh
+dun version
+dun upgrade verify-data
+dun user status
+dun upgrade install v1.1.6-helper.5-rc.1
+dun version
+dun upgrade verify-data
+dun upgrade list
+dun user status
+```
+
+预期升级后显示 `dun-helper 1.1.6-helper.5-rc.1` 和 `dun upgrade data OK`。记下本次升级生成的 helper.4 备份 ID。systemd 使用 `systemctl is-active dun.service dun-sb.service`，OpenRC 分别使用 `rc-service dun status` 和 `rc-service dun-sb status`。已启用 NAT 回源时，执行 `dun nat-origin status` 检查 TLS、规则和 WebSocket 101。无需重新部署 NAT。先用原客户端验证原有节点流量和订阅刷新，再安装新协议。
+
+### 验证 SS2022
+
+主菜单选择 `24` 或运行 `dun install ss2022`。请先确认同一端口可用 TCP 和 UDP。NAT 需要两种协议的外网端口都转发到所选的监听端口。客户端须支持 `2022-blake3-aes-128-gcm` 和多用户密钥，并保持系统时间同步。该节点会向获授权用户显示公网 IP。安装、卸载或更改认证会重启 sing-box，当前连接可能短暂中断。
+
+选择一个未使用的测试用户名。下文以 `ss-trial-rc1` 为例。仅在添加成功后操作这个账号。请勿公开链接、订阅或二维码。
+
+```sh
+dun user add ss-trial-rc1 --protocols ss2022 --expires 1
+dun user links ss-trial-rc1
+```
+
+1. 导入独立链接并验证 TCP 和 UDP 实际流量。若已有 Reality 或 WS 订阅站点，再刷新测试用户订阅，应仅含 SS2022 节点。
+2. 执行 `dun user disable ss-trial-rc1`，确认该用户旧链接无法新建连接、独立订阅返回 404，原有账号仍能使用。
+3. 执行 `dun user enable ss-trial-rc1`，确认旧链接恢复。验收后用 `dun user delete ss-trial-rc1` 删除本次创建的测试账号，再核对原有用户和订阅。
+
+### 需要回滚时
+
+若已启用 SS2022，先撤销其他用户的 `ss2022` 授权，保留其余协议，再执行 `dun remove ss2022`。若从未安装 SS2022，可跳过这一步。保留至少一个原有入站，运行 `dun upgrade list`，找到升级前的 helper.4 备份。用实际 ID 替换下方的 `BACKUP-ID`。
+
+```sh
+dun upgrade rollback BACKUP-ID
+dun version
+dun upgrade verify-data
+```
+
+回滚保留当前兼容配置及用户数据。再次检查两个服务和原客户端流量。参阅[用户授权与密钥](users.md#ss2022-授权)和[失败与回滚](#失败与回滚)。
+
 ## 双架构候选版试用与验收
 
 以下历史记录保留 `v1.1.6-helper.3-rc.1` 的双架构验收命令。新机安装和日常升级使用上文的正式版入口。安装器和升级器自动选择本机二进制。`x86_64` 对应 `dun-linux-amd64`，`aarch64` 对应 `dun-linux-arm64`。同一个发布版本共用 `SHA256SUMS`、`DUN-COMPAT.json` 和 `install.sh`。复验该历史候选版时，在 root 交互式终端明确指定候选版本。ARM64 可直接试用候选版。[历史发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.3-rc.1)
@@ -164,6 +212,8 @@ dun upgrade verify-data
 本地备份保存在 `/etc/dun/upgrade-backups`，包含原二进制及配置快照，包括存在的用户库、管理 API 配置及 NAT 文件。备份中可能含有节点凭据和私钥，应仅由 root 访问。正常情况下最多保留两份成功备份，操作期间会暂时保留本次回滚所需的额外备份。
 
 ## 失败与回滚
+
+SS2022 默认关闭。`v1.1.6-helper.4` 和更早版本无法管理这一入站。若已启用，内置回滚会拒绝切回这些版本。确需回退时，请先备份，逐个核对用户授权并移除 `ss2022`，保留其余协议，然后执行 `dun remove ss2022`。若它是唯一入站，卸载后将没有可供升级器验证的节点，请保留当前版本。不要直接用旧二进制覆盖现有安装。
 
 升级后的检查失败时，dun 会核对数据是否变化，再尝试恢复刚备份的二进制并重启 dun 服务。如果更新被中断，可在核对提示后用 `dun upgrade rollback` 恢复。遇到配置差异或回滚失败时，保留受保护的备份，用 `systemctl status dun.service` 或 `rc-service dun status` 检查服务状态，查看日志并查明差异。分享日志时移除凭据、节点路径和订阅链接。
 

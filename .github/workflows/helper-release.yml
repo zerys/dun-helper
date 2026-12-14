@@ -60,7 +60,8 @@ jobs:
           cd dist
           LC_ALL=C file "$asset" | grep -E "ELF 64-bit.*$ELF_MACHINE.*statically linked"
           test "$(./"$asset" version)" = "dun-helper $version"
-          ./"$asset" user help > /dev/null
+          ./"$asset" help | grep -F 'ss2022' > /dev/null
+          ./"$asset" user help | grep -F 'ss2022' > /dev/null
           ./"$asset" api help > /dev/null
           ./"$asset" upgrade help > /dev/null
           ./"$asset" upgrade manifest > "DUN-COMPAT-$ARCH.json"
@@ -247,6 +248,32 @@ jobs:
           - 上游同步已在 GitHub 上成功手动触发，两分支均已包含上游 v1.1.6。真实新版本触发的 main 快进、集成 PR、候选测试和异常回报待端到端实测。
 
           此版本进入稳定维护，暂停新增功能。
+          EOF
+          fi
+          if [[ "$GITHUB_REF_NAME" == v1.1.6-helper.5-rc.1 ]]; then
+            cat > release-notes.md <<'EOF'
+          ## Shadowsocks 2022 多用户候选版
+
+          本版用于生产验收。GitHub Latest 和 `dun upgrade latest` 仍提供正式版 `v1.1.6-helper.4`。发行文件由 Go 1.26.11 构建，包含 Linux amd64 和 arm64 静态二进制、安装器、兼容性清单和 SHA256 校验值。
+
+          - 主菜单新增 `24. 安装 Shadowsocks 2022`，也可运行 `dun install ss2022`。SS2022 默认关闭，升级和 `dun install all` 均不会自动启用。
+          - 使用 `2022-blake3-aes-128-gcm` 和每个用户独立的密钥。菜单、CLI 和 HTTPS API 共用原有的用户授权、到期撤销和订阅机制。原有额外用户不会自动获得新协议授权。
+          - SS2022 直接连接 VPS 公网 IP，需在同一端口放行或转发 TCP 和 UDP。无需 Cloudflare 凭据或 TLS 证书。已有 WS 或 Reality 订阅站点时可获取在线订阅，单独安装可用节点链接和本地 Mihomo 配置。
+
+          ## 现有增强版试用
+
+          ```sh
+          dun upgrade install v1.1.6-helper.5-rc.1
+          dun version
+          dun upgrade verify-data
+          dun upgrade list
+          ```
+
+          先确认原有节点及订阅可用，再按需安装 SS2022。安装、卸载或更改认证会重启 sing-box，现有连接可能短暂中断。**SS2022 链接会显示服务器公网 IP**，请只发给获授权用户。
+
+          回滚到 helper.4 前，先撤销用户的 SS2022 授权并卸载该入站，保留原有其他节点。不要用旧二进制直接覆盖。公网 VPS、实际客户端的导入和流量仍待验收。
+
+          [验收及安全回滚](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5-rc.1/docs/upgrade.md#ss2022-候选版验收) · [用户授权与密钥](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5-rc.1/docs/users.md#ss2022-授权)
           EOF
           fi
           gh release create "$GITHUB_REF_NAME" dun-linux-amd64 dun-linux-arm64 SHA256SUMS DUN-COMPAT.json install.sh \

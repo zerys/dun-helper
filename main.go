@@ -23,10 +23,10 @@ func productVersionLine(release string) string {
 }
 
 func usage() {
-	fmt.Printf(`%s %s：Reality 偷自己 / AnyTLS / CF WS 一键节点
+	fmt.Printf(`%s %s：Reality 偷自己 / AnyTLS / CF WS / Hysteria2 / SS2022 一键节点
   dun                          打开管理菜单
-  dun install <reality|anytls|ws|all|hy2>
-  dun remove  <reality|anytls|ws|hy2>
+  dun install <reality|anytls|ws|all|hy2|ss2022>
+  dun remove  <reality|anytls|ws|hy2|ss2022>
   dun links                    查看订阅和链接
   dun mihomo                   输出 mihomo / Clash 配置
   dun cfip                     立即刷新优选 IP
@@ -205,6 +205,8 @@ func main() {
 			installWS(st)
 		case "hy2":
 			installHy2(st)
+		case "ss2022":
+			installSS2022(st)
 		case "all":
 			installReality(st)
 			installAnyTLS(st)
@@ -224,6 +226,8 @@ func main() {
 			removeWS(st)
 		case "hy2":
 			removeHy2(st)
+		case "ss2022":
+			removeSS2022(st)
 		default:
 			usage()
 			os.Exit(1)

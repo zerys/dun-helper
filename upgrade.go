@@ -416,6 +416,9 @@ func checkUpgradeHealth(public bool) error {
 	if err != nil {
 		return err
 	}
+	if !st.SS2022.ready(portOwner, udpOwner) {
+		return errors.New("SS2022 TCP 或 UDP 监听未就绪")
+	}
 	direct, err := loadUserAPIHTTPSConfig()
 	if err != nil {
 		return err

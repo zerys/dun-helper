@@ -10,6 +10,26 @@ dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、
 
 主菜单 `19` 和 `dun upgrade` 提供检查、更新和回滚。仓库切换由 `v1.1.5-podman.8` 衔接，之后从 `zerys/dun-helper` 读取发行版。兼容升级可保持现有 NAT 回源启用。`dun update` 仍用于更新 sing-box。[升级、迁移与回滚](docs/upgrade.md)
 
+### 可选的 Shadowsocks 2022（候选版）
+
+[`v1.1.6-helper.5-rc.1` 预发行版](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5-rc.1) 增加了主菜单 `24. 安装 Shadowsocks 2022`。已安装 helper.4 的用户可通过 `dun upgrade install v1.1.6-helper.5-rc.1` 试用。[升级、验收及安全回滚](docs/upgrade.md#ss2022-候选版验收)
+
+GitHub Latest 仍指向正式版 `v1.1.6-helper.4`。升级不会自动开启 SS2022，菜单 `4` 和 `dun install all` 仍只安装原来的三个协议。
+
+SS2022 使用 `2022-blake3-aes-128-gcm` 和多用户密钥，直连 VPS 公网 IP。无需域名、证书或 Cloudflare 凭据。客户端须支持 Shadowsocks 2022 多用户模式，双方系统时间需同步。安全组需放行同一端口的 **TCP 和 UDP**。使用 NAT 时，将同一个外网端口的 TCP 和 UDP 转发到所选的监听端口，避开已有的端口映射。
+
+**SS2022 链接会向获授权用户显示服务器的公网 IP。** 仅希望通过 Cloudflare 提供 WS 服务的账号，请明确只授予 `ws`。新增用户时省略协议会授予所有已安装的协议。
+
+```sh
+dun install ss2022
+dun user add alice --protocols ss2022 --expires 30
+dun user links alice
+```
+
+单独安装时可获取 `ss://` 链接、二维码和本地 Mihomo 配置。已有 Reality 或 CF WS 订阅站点时，也会在授权用户的订阅中提供 SS2022 节点。安装后已有额外用户的授权不变。[给现有用户授权和轮换密钥](docs/users.md#ss2022-授权)
+
+通过菜单 `10` 改端口，`11` 重置密钥，`12` 或 `dun remove ss2022` 卸载。变更入站会重启 sing-box，现有连接可能短暂中断。
+
 ## 安装和迁移
 
 正式版 `v1.1.6-helper.4` 提供 Linux amd64 和 arm64 二进制。尚未安装 dun 的服务器可使用 GitHub **Latest** 的安装器。以 root 身份在交互式终端运行。Alpine 可用默认 Shell 下载安装脚本。[正式发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.4) · [Alpine 安装命令](docs/upgrade.md#alpine-openrc)
@@ -247,6 +267,7 @@ dun route rm 2
 | 21 | 出站分流：WARP、导入落地代理、分流规则、其他流量走哪、测出口 |
 | 22 | Cloudflare NAT 回源管理，查看状态、启用、轮换密钥及停用 |
 | 23 | 用户管理，维护独立节点、订阅、有效期及远程 HTTPS API |
+| 24 | 安装 Shadowsocks 2022，使用同一端口的 TCP 和 UDP（helper.5 候选版） |
 
 ## 常见问题
 

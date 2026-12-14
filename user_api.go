@@ -453,7 +453,7 @@ func userAPIHelp(message string) userAPIResponse {
 			"enable":        "指定 user，解除手动禁用；过期账号亦需更新有效期",
 			"delete":        "指定 user，删除用户；保护默认用户",
 			"set_expire":    "指定 user，以及 days 或 expires（永久、天数或 RFC3339）",
-			"set_protocols": "指定 user 及 protocols 列表，可选 reality、ws、anytls、hy2",
+			"set_protocols": "指定 user 及 protocols 列表，可选 reality、ws、anytls、hy2、ss2022",
 			"links":         "指定 user，返回该用户的节点及订阅；结果含凭据，请安全保存",
 			"help":          "查看接口帮助",
 		},

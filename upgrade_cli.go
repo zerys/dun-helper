@@ -252,7 +252,11 @@ func runDunRollback(u dunUpdater, id string) (bool, error) {
 		return false, err
 	}
 	defer unlockState()
-	if _, _, _, err := readUpgradeData(); err != nil {
+	st, _, _, err := readUpgradeData()
+	if err != nil {
+		return false, err
+	}
+	if err := checkSS2022Rollback(st, target); err != nil {
 		return false, err
 	}
 	if pending != nil {

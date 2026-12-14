@@ -38,8 +38,9 @@ func TestMainMenuNATDispatchWithoutInitialization(t *testing.T) {
 	legacy := strings.Index(stdout, "21. 出站分流")
 	entry := strings.Index(stdout, "22. Cloudflare NAT 回源管理")
 	users := strings.Index(stdout, "23. 用户管理")
+	ss := strings.Index(stdout, "24. 安装 Shadowsocks 2022")
 	exit := strings.Index(stdout, "0. 退出")
-	if legacy < 0 || entry <= legacy || users <= entry || exit <= users || !strings.Contains(stdout, "[已启用]") {
+	if legacy < 0 || entry <= legacy || users <= entry || ss <= users || exit <= ss || !strings.Contains(stdout, "[已启用]") {
 		t.Fatal("NAT and user management should follow the original entries and precede exit")
 	}
 	if strings.Count(stderr, "5. 返回主菜单") != 3 || !strings.Contains(stderr, "Cloudflare 预检通过") {

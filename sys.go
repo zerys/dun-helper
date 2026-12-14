@@ -325,6 +325,9 @@ func (s *State) usedPorts(skip string) map[int]string {
 	if s.AnyTLS != nil && skip != "anytls" {
 		m[s.AnyTLS.Port] = "anytls"
 	}
+	if s.SS2022 != nil && skip != "ss2022" {
+		m[s.SS2022.Port] = "ss2022"
+	}
 	if s.WS != nil {
 		m[s.WS.Inner] = "ws"
 		if skip != "ws" {
@@ -362,6 +365,8 @@ func curPorts(st *State, key string) (int, int) {
 		return st.WS.Port, st.WS.PubPort
 	case key == "hy2" && st.Hy2 != nil:
 		return st.Hy2.Port, st.Hy2.PubPort
+	case key == "ss2022" && st.SS2022 != nil:
+		return st.SS2022.Port, st.SS2022.PubPort
 	}
 	return 0, 0
 }
@@ -399,7 +404,7 @@ func hasLocalIP(ip string, addrs []net.Addr) bool {
 }
 
 func (st *State) hasMappedPorts() bool {
-	for _, key := range []string{"reality", "anytls", "ws", "hy2"} {
+	for _, key := range userProtocols {
 		port, pub := curPorts(st, key)
 		if pub > 0 && pub != port {
 			return true
@@ -426,15 +431,30 @@ func selectPortMode(st *State, addrs []net.Addr) string {
 	return portDirect
 }
 
-func askPubPort(st *State, p int) int {
+func askPubPort(st *State, p int, protocol string) int {
 	if st.PortMode != portDirect && st.PortMode != portMapped {
 		addrs, _ := net.InterfaceAddrs()
 		st.PortMode = selectPortMode(st, addrs)
 	}
-	if st.PortMode == portMapped {
-		return askInt("  服务商分配的外网端口", p, 1, 65535)
+	if st.PortMode != portMapped {
+		return p
 	}
-	return p
+	def := strconv.Itoa(p)
+	if st.ss2022PublicConflict(protocol, p) {
+		def = ""
+	}
+	for {
+		pub, err := strconv.Atoi(ask("  服务商分配的外网端口", def))
+		if err != nil || pub < 1 || pub > 65535 {
+			warn("请输入 1-65535 之间的数字")
+			continue
+		}
+		if st.ss2022PublicConflict(protocol, pub) {
+			warn("外网端口 %d 与其他节点冲突，SS2022 需要同时映射 TCP 和 UDP", pub)
+			continue
+		}
+		return pub
+	}
 }
 
 // ── 公网 IP ──────────────────────────────────────────

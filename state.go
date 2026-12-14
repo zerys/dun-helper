@@ -142,6 +142,7 @@ type State struct {
 	AnyTLS    *AnyTLS     `json:"anytls,omitempty"`
 	WS        *WS         `json:"ws,omitempty"`
 	Hy2       *Hy2        `json:"hy2,omitempty"`
+	SS2022    *SS2022     `json:"ss2022,omitempty"`
 	Disguise  Disguise    `json:"disguise"`
 	Token     string      `json:"token,omitempty"`
 	CFIP      CFIPOpt     `json:"cfip"`
@@ -169,6 +170,9 @@ func loadStateStrict() (*State, error) {
 	if err != nil || json.Unmarshal(data, st) != nil {
 		return nil, errors.New("无法读取有效的 dun 状态文件")
 	}
+	if err := st.validateSS2022(); err != nil {
+		return nil, err
+	}
 	return st, nil
 }
 
@@ -192,7 +196,7 @@ func (s *State) saveLocked() error {
 }
 
 func (s *State) installed() bool {
-	return s.Reality != nil || s.AnyTLS != nil || s.WS != nil || s.Hy2 != nil
+	return s.Reality != nil || s.AnyTLS != nil || s.WS != nil || s.Hy2 != nil || s.SS2022 != nil
 }
 
 // 节点域名和证书被谁用着

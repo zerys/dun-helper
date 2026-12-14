@@ -321,7 +321,7 @@ func installReality(st *State) {
 	hr()
 	info("安装 VLESS + Vision + Reality（偷自己）")
 	port := askPort(st, "Reality 监听端口", defPort(st, 443), "reality")
-	pub := askPubPort(st, port)
+	pub := askPubPort(st, port, "reality")
 	tlsHostEnsure(st)
 	ensureToken(st)
 	priv, pubk := realityKeys()
@@ -340,7 +340,7 @@ func installAnyTLS(st *State) {
 	hr()
 	info("安装 AnyTLS")
 	port := askPort(st, "AnyTLS 监听端口", defPort(st, 443), "anytls")
-	pub := askPubPort(st, port)
+	pub := askPubPort(st, port, "anytls")
 	tlsHostEnsure(st)
 	st.AnyTLS = &AnyTLS{Port: port, PubPort: pub, Password: newUUID(), Padding: randPadding()}
 	fwOpen(port)
@@ -362,7 +362,7 @@ func installWS(st *State) {
 	hr()
 	info("安装 VLESS + WS，走 Cloudflare CDN")
 	port := askPort(st, "WS 监听端口（CF 回源到这个端口）", randPort(st), "ws")
-	pub := askPubPort(st, port)
+	pub := askPubPort(st, port, "ws")
 	c := cfLogin()
 	cfPickZone(st, c)
 	fmt.Fprintln(os.Stderr)
@@ -447,8 +447,11 @@ func removeWSConfigured(st *State) {
 }
 
 // UDP 端口里找一段没人用的
-func freeUDPRange(width int) (int, int) {
+func freeUDPRange(width int, avoid ...int) (int, int) {
 	busy := map[int]bool{}
+	for _, p := range avoid {
+		busy[p] = true
+	}
 	for _, f := range []string{"/proc/net/udp", "/proc/net/udp6"} {
 		b, _ := os.ReadFile(f)
 		for i, line := range strings.Split(string(b), "\n") {
@@ -477,6 +480,10 @@ func freeUDPRange(width int) (int, int) {
 func askUDPPort(st *State, def int) int {
 	for {
 		p := askInt("Hysteria2 监听端口（UDP）", def, 1, 65535)
+		if st.SS2022 != nil && p == st.SS2022.Port {
+			warn("UDP %d 已分配给 SS2022，换一个", p)
+			continue
+		}
 		if o := udpOwner(p); o != "" && o != "ours" {
 			warn("UDP %d 被 %s 占用，换一个", p, o)
 			continue
@@ -506,13 +513,13 @@ func newHy2(port, pub int) *Hy2 {
 	return h
 }
 
-func setHy2Range(h *Hy2, mode string) {
+func setHy2Range(h *Hy2, mode string, avoid ...int) {
 	if mode == portMapped {
 		h.HopStart, h.HopEnd = 0, 0
 		info("使用服务商分配的 UDP 端口，Hy2 走单端口")
 	} else if h.HopStart == 0 {
 		if hopUsable() {
-			h.HopStart, h.HopEnd = freeUDPRange(r2(2000, 6000))
+			h.HopStart, h.HopEnd = freeUDPRange(r2(2000, 6000), avoid...)
 		} else {
 			warn("这台机器加不了 iptables 的端口转发规则，Hy2 走单端口")
 		}
@@ -552,9 +559,10 @@ func installHy2(st *State) {
 	hr()
 	info("安装 Hysteria2：gecko 混淆 + 端口跳跃，参数每台机器随机")
 	port := askUDPPort(st, randUDPPort())
-	pub := askPubPort(st, port)
+	pub := askPubPort(st, port, "hy2")
 	h := newHy2(port, pub)
-	setHy2Range(h, st.PortMode)
+	ssPort, _ := curPorts(st, "ss2022")
+	setHy2Range(h, st.PortMode, ssPort)
 	tlsHostEnsure(st)
 	st.Hy2 = h
 	fwOpenProto(fmt.Sprint(port), "udp")

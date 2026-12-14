@@ -16,14 +16,14 @@ func TestCloudPortMapping(t *testing.T) {
 	old := in
 	t.Cleanup(func() { in = old })
 	in = bufio.NewReader(strings.NewReader("1\n"))
-	if got := askPubPort(&st, 443); got != 443 {
+	if got := askPubPort(&st, 443, "reality"); got != 443 {
 		t.Fatalf("独享公网实例应沿用监听端口 443，实际为 %d", got)
 	}
 	if st.PortMode != portDirect {
 		t.Fatalf("端口方式 = %q", st.PortMode)
 	}
 	in = nil
-	if got := askPubPort(&st, 8443); got != 8443 {
+	if got := askPubPort(&st, 8443, "ws"); got != 8443 {
 		t.Fatalf("第二个协议的外网端口 = %d", got)
 	}
 	oldHop := hopUsable
@@ -80,10 +80,10 @@ func TestLimitedUDPPorts(t *testing.T) {
 	t.Cleanup(func() { in = old })
 	st := &State{IP4: "203.0.113.5"}
 	in = bufio.NewReader(strings.NewReader("2\n30443\n\n"))
-	if got := askPubPort(st, 443); got != 30443 {
+	if got := askPubPort(st, 443, "hy2"); got != 30443 {
 		t.Fatalf("映射端口 = %d", got)
 	}
-	if got := askPubPort(st, 8443); got != 8443 {
+	if got := askPubPort(st, 8443, "hy2"); got != 8443 {
 		t.Fatalf("同号映射端口 = %d", got)
 	}
 	h := &Hy2{HopStart: 20000, HopEnd: 21000}

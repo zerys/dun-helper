@@ -18,4 +18,4 @@ if [ ! -e /run/openrc/softlevel ]; then
 fi
 rc-status --runlevel >/dev/null
 DUN_OPENRC_INTEGRATION=1 DUN_TEST_UPSTREAM="$2" DUN_TEST_CANDIDATE="$3" DUN_TEST_SING_BOX="$4" DUN_TEST_SUCCESSOR="$5" \
-    "$1" -test.v -test.timeout=4m -test.run '^Test(OpenRCIntegration|SingBoxManagedUserAuthentication|SingBoxManagedUsersAllProtocolConfig)$'
+    "$1" -test.v -test.timeout=4m -test.run '^Test(OpenRCIntegration|SingBoxManagedUserAuthentication|SingBoxManagedUsersAllProtocolConfig|SingBoxSS2022Traffic)$'

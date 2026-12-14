@@ -285,6 +285,13 @@ func linkHy2(st *State, name string) string {
 	return fmt.Sprintf("hysteria2://%s@%s/?%s#%s", h.Password, hostPort(st.TLS.Host, h.PubPort), v.Encode(), frag(name))
 }
 
+func linkSS2022(st *State, name string) string {
+	ss := st.SS2022
+	// SIP002 对 AEAD-2022 要求百分号编码，不能再对整个 userinfo 做 Base64。
+	return fmt.Sprintf("ss://%s:%s@%s#%s", ss2022Method, url.QueryEscape(ss.ServerKey+":"+ss.UserKey),
+		hostPort(st.srvAddr(), ss.PubPort), frag(name))
+}
+
 func linkWS(st *State, a CFAddr) string {
 	w := st.WS
 	return fmt.Sprintf("vless://%s@%s?encryption=none&security=tls&sni=%s&fp=chrome&type=ws&host=%s&path=%s#%s",
@@ -348,6 +355,17 @@ func buildNodes(st *State) []node {
     sni: %s
     alpn: [h3]
 `, q(n), st.TLS.Host, h.PubPort, extra, q(h.Password), st.TLS.Host)})
+	}
+	if ss := st.SS2022; ss != nil {
+		n := base + "-SS2022"
+		ns = append(ns, node{n, linkSS2022(st, n), fmt.Sprintf(`  - name: %s
+    type: ss
+    server: %s
+    port: %d
+    cipher: %s
+    password: %s
+    udp: true
+`, q(n), q(strings.Trim(st.srvAddr(), "[]")), ss.PubPort, ss2022Method, q(ss.ServerKey+":"+ss.UserKey))})
 	}
 	if st.WS != nil {
 		w := st.WS

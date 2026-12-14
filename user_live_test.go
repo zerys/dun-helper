@@ -127,6 +127,7 @@ func TestSingBoxManagedUsersAllProtocolConfig(t *testing.T) {
 		WS:     &WS{Host: "ws.example.org", Inner: userTestPort(t), UUID: newUUID(), Path: "/ws"},
 		AnyTLS: &AnyTLS{Port: userTestPort(t), Password: newUUID()},
 		Hy2:    newHy2(userTestPort(t), 443),
+		SS2022: testSS2022(userTestPort(t)),
 	}
 	now, users := time.Now(), &UserRegistry{}
 	if _, err := mutateUsers(users, st, UserRequest{Action: "add", Name: "all-protocols"}, now); err != nil {
@@ -141,7 +142,7 @@ func TestSingBoxManagedUsersAllProtocolConfig(t *testing.T) {
 	}
 	path := userTestConfig(t, config)
 	if out, err := exec.Command(binary, "check", "-c", path).CombinedOutput(); err != nil {
-		t.Fatalf("sing-box rejected the generated four-protocol config: %v\n%s", err, out)
+		t.Fatalf("sing-box rejected the generated five-protocol config: %v\n%s", err, out)
 	}
 }
 

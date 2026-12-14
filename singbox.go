@@ -146,6 +146,14 @@ func sbConfigWithUsers(st *State, reg *UserRegistry, now time.Time) (map[string]
 			"transport": map[string]any{"type": "ws", "path": w.Path},
 		})
 	}
+	if ss := st.SS2022; ss != nil {
+		// 只有默认账号时也使用多用户格式，增删用户不会改变默认节点的密码格式。
+		inb = append(inb, map[string]any{
+			"type": "shadowsocks", "tag": "ss2022", "listen": listenAll(), "listen_port": ss.Port,
+			"method": ss2022Method, "password": ss.ServerKey,
+			"users": managedInboundUsers(reg, "ss2022", ss.UserKey, now),
+		})
+	}
 	n := len(inb)
 	// 服务端只拦两样：BT（商家看到会封机）和访问内网地址
 	rules := []any{
@@ -303,6 +311,9 @@ func applyAll(st *State) {
 		}
 		if st.Hy2 != nil && udpOwner(st.Hy2.Port) != "ours" {
 			bad = st.Hy2.Port
+		}
+		if !st.SS2022.ready(portOwner, udpOwner) {
+			bad = st.SS2022.Port
 		}
 		if bad == 0 {
 			ok("服务已运行")

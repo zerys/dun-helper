@@ -161,7 +161,7 @@ func checkUserDowngrade(st *State) error {
 	return nil
 }
 
-func verifyUserDowngrade() error {
+func verifyUserDowngrade(uninstall bool) error {
 	unlock, err := lockDunConfig()
 	if err != nil {
 		return err
@@ -170,6 +170,9 @@ func verifyUserDowngrade() error {
 	st, err := loadStateStrict()
 	if err != nil {
 		return err
+	}
+	if !uninstall && st.SS2022 != nil {
+		return errors.New("旧版不支持 SS2022，请先撤销相关用户授权并卸载该协议")
 	}
 	return checkUserDowngrade(st)
 }

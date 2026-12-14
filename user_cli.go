@@ -8,10 +8,10 @@ import (
 )
 
 const userCLIHelp = `dun user status [USER]
-dun user add [NAME] [--protocols reality,ws,anytls,hy2] [--expires VALUE]
+dun user add [NAME] [--protocols reality,ws,anytls,hy2,ss2022] [--expires VALUE]
 dun user disable|enable|delete|links USER
 dun user set-expire USER permanent|30|+30|-10|YYYY-MM-DD|RFC3339
-dun user set-protocols USER all|none|reality,ws,anytls,hy2
+dun user set-protocols USER all|none|reality,ws,anytls,hy2,ss2022
 dun user check-downgrade
 dun api status|enable|rotate|disable|help`
 
@@ -21,7 +21,7 @@ func userCommand(args []string) error {
 		return nil
 	}
 	if len(args) == 1 && args[0] == "check-downgrade" {
-		if err := verifyUserDowngrade(); err != nil {
+		if err := verifyUserDowngrade(false); err != nil {
 			return err
 		}
 		fmt.Println("用户配置允许降级，请按指南备份并替换二进制")
@@ -136,7 +136,7 @@ func userMenu() {
 			if req.Name == "自动" {
 				req.Name = ""
 			}
-			protocols := ask("可用协议 reality,ws,anytls,hy2（逗号分隔）", "all")
+			protocols := ask("可用协议 reality,ws,anytls,hy2,ss2022（逗号分隔）", "all")
 			req.Protocols = splitUserProtocols(protocols)
 			req.Expires = ask("有效期（天数、UTC 到期时间或 permanent）", "permanent")
 		default:

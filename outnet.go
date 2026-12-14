@@ -165,6 +165,9 @@ func pickWGPort(st *State) int {
 	if h := st.Hy2; h != nil {
 		used[h.Port] = true
 	}
+	if ss := st.SS2022; ss != nil {
+		used[ss.Port] = true
+	}
 	for i := 0; i < 100; i++ {
 		p := 20000 + mrand.IntN(40000)
 		if h := st.Hy2; h != nil && h.HopStart > 0 && p >= h.HopStart && p <= h.HopEnd {

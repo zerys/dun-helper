@@ -285,17 +285,43 @@ func linkHy2(st *State, name string) string {
 	return fmt.Sprintf("hysteria2://%s@%s/?%s#%s", h.Password, hostPort(st.TLS.Host, h.PubPort), v.Encode(), frag(name))
 }
 
-func linkSS2022(st *State, name string) string {
-	ss := st.SS2022
-	// SIP002 对 AEAD-2022 要求百分号编码，不能再对整个 userinfo 做 Base64。
-	return fmt.Sprintf("ss://%s:%s@%s#%s", ss2022Method, url.QueryEscape(ss.ServerKey+":"+ss.UserKey),
-		hostPort(st.srvAddr(), ss.PubPort), frag(name))
-}
-
 func linkWS(st *State, a CFAddr) string {
 	w := st.WS
 	return fmt.Sprintf("vless://%s@%s?encryption=none&security=tls&sni=%s&fp=chrome&type=ws&host=%s&path=%s#%s",
 		w.UUID, hostPort(a.Addr, a.Port), w.Host, w.Host, url.QueryEscape(w.Path), frag(a.Name))
+}
+
+type ssTarget struct {
+	addr, suffix string
+	port         int
+}
+
+func ssTargets(st *State) []ssTarget {
+	s := st.SS
+	if s == nil {
+		return nil
+	}
+	var ts []ssTarget
+	if st.IP4 != "" {
+		ts = append(ts, ssTarget{addr: st.IP4, port: s.PubPort, suffix: "-SS"})
+	}
+	if st.IP6 != "" {
+		if st.IP4 == "" {
+			ts = append(ts, ssTarget{addr: st.IP6, port: s.PubPort, suffix: "-SS"})
+		} else {
+			p6 := s.PubPort
+			if st.PortMode == portMapped {
+				p6 = s.Port
+			}
+			ts = append(ts, ssTarget{addr: st.IP6, port: p6, suffix: "-SS-IPv6"})
+		}
+	}
+	return ts
+}
+
+func linkSS(s *SS, addr string, port int, name string) string {
+	ui := base64.RawURLEncoding.EncodeToString([]byte(s.Method + ":" + s.Password))
+	return fmt.Sprintf("ss://%s@%s#%s", ui, hostPort(addr, port), frag(name))
 }
 
 type node struct {
@@ -356,17 +382,6 @@ func buildNodes(st *State) []node {
     alpn: [h3]
 `, q(n), st.TLS.Host, h.PubPort, extra, q(h.Password), st.TLS.Host)})
 	}
-	if ss := st.SS2022; ss != nil {
-		n := base + "-SS2022"
-		ns = append(ns, node{n, linkSS2022(st, n), fmt.Sprintf(`  - name: %s
-    type: ss
-    server: %s
-    port: %d
-    cipher: %s
-    password: %s
-    udp: true
-`, q(n), q(strings.Trim(st.srvAddr(), "[]")), ss.PubPort, ss2022Method, q(ss.ServerKey+":"+ss.UserKey))})
-	}
 	if st.WS != nil {
 		w := st.WS
 		addrs := append([]CFAddr{{Addr: w.Host, Port: 443, Name: base + "-CF-WS"}}, cfAddrs(st)...)
@@ -392,6 +407,19 @@ func buildNodes(st *State) []node {
       headers:
         Host: %s
 `, q(a.Name), q(a.Addr), a.Port, w.UUID, w.Host, q(w.Path), w.Host)})
+		}
+	}
+	if s := st.SS; s != nil {
+		for _, t := range ssTargets(st) {
+			n := base + t.suffix
+			ns = append(ns, node{n, linkSS(s, t.addr, t.port, n), fmt.Sprintf(`  - name: %s
+    type: ss
+    server: %s
+    port: %d
+    cipher: %s
+    password: %s
+    udp: true
+`, q(n), q(t.addr), t.port, s.Method, q(s.Password))})
 		}
 	}
 	return ns
@@ -519,7 +547,11 @@ func subClash(st *State) string {
 	}
 	b.WriteString("\nproxy-groups:\n")
 	b.WriteString("  - name: 节点选择\n    type: select\n    proxies: [自动选择, DIRECT]\n    include-all-proxies: true\n")
-	b.WriteString("  - name: 自动选择\n    type: url-test\n    url: https://www.gstatic.com/generate_204\n    interval: 300\n    tolerance: 50\n    include-all-proxies: true\n")
+	autoExcl := ""
+	if st.SS != nil && (st.Reality != nil || st.AnyTLS != nil || st.WS != nil || st.Hy2 != nil) {
+		autoExcl = "    exclude-filter: \"-SS(-IPv6)?$\"\n"
+	}
+	b.WriteString("  - name: 自动选择\n    type: url-test\n    url: https://www.gstatic.com/generate_204\n    interval: 300\n    tolerance: 50\n    include-all-proxies: true\n" + autoExcl)
 	for _, g := range clashGroups {
 		opts := []string{"节点选择", "自动选择", "DIRECT"}
 		if g.first == "DIRECT" {

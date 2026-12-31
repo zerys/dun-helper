@@ -82,6 +82,11 @@ func TestOpenRCIntegration(t *testing.T) {
 	st := &State{WS: &WS{Host: "ws.example.test", Port: userTestPort(t), Inner: userTestPort(t), UUID: newUUID(), Path: "/openrc-test"}, CFIP: CFIPOpt{NoDomains: true, NoWetest: true}, Token: randHex(16), Disguise: Disguise{Seed: 1}}
 	st.WS.PubPort = st.WS.Port
 	st.IP4, st.PortMode = "127.0.0.1", portDirect
+	if upstreamTag == "v1.1.7" {
+		// The first upstream with SS must migrate directly to the new helper.
+		// An older helper could silently ignore the standalone SS listener.
+		st.SS = testSingleSS(userTestPort(t))
+	}
 	state, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -111,14 +116,18 @@ func TestOpenRCIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	invoke := func(bin string, args ...string) string {
+	run := func(input, bin string, args ...string) ([]byte, error) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, bin, args...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-		cmd.Stdin = strings.NewReader("y\n")
-		output, err := cmd.CombinedOutput()
+		cmd.Stdin = strings.NewReader(input)
+		return cmd.CombinedOutput()
+	}
+	invoke := func(bin string, args ...string) string {
+		t.Helper()
+		output, err := run("y\n", bin, args...)
 		if err != nil {
 			t.Fatalf("%s failed: %v\n%s", args[0], err, output)
 		}
@@ -137,7 +146,8 @@ func TestOpenRCIntegration(t *testing.T) {
 		}
 	}
 	invoke(candidate, "upgrade", "migrate-upstream")
-	if !strings.HasPrefix(invoke(selfPath, "version"), "dun-helper ") {
+	candidateVersion := strings.TrimSpace(invoke(selfPath, "version"))
+	if !strings.HasPrefix(candidateVersion, "dun-helper ") {
 		t.Fatal("candidate was not installed")
 	}
 	checkMigration()
@@ -154,6 +164,13 @@ func TestOpenRCIntegration(t *testing.T) {
 	invoke(candidate, "upgrade", "migrate-upstream")
 	checkMigration()
 	t.Log("OpenRC migration, rollback, and re-migration preserved live sing-box and configuration")
+	if upstreamTag == "v1.1.7" {
+		invoke(selfPath, "upgrade", "verify-data")
+		if !st.SS.ready(portOwner, udpOwner) {
+			t.Fatal("original single-password SS listener did not survive re-migration")
+		}
+		return
+	}
 
 	cfg := newTestUserAPIHTTPSConfig(t, "127.0.0.1")
 	cfg.Listen = net.JoinHostPort("127.0.0.1", strconv.Itoa(userTestPort(t)))
@@ -243,6 +260,35 @@ func TestOpenRCIntegration(t *testing.T) {
 	user := registry.Users[0]
 	if !bytes.Contains(readFixture(sbConf), []byte(user.WSUUID)) {
 		t.Fatal("the management API did not apply user authentication")
+	}
+
+	if candidateVersion == "dun-helper 1.1.6-helper.5" {
+		// Probe the successor exactly as the installed upgrade client does.
+		// Test the old state and an orphaned user grant independently.
+		rejectLegacy := func() {
+			t.Helper()
+			oldState, oldUsers, oldConfig := readFixture(statePath), readFixture(userRegistryPath), readFixture(sbConf)
+			if _, err := run("", successor, "upgrade", "verify-data"); err == nil {
+				t.Fatal("successor accepted legacy helper SS2022 data")
+			}
+			if !bytes.Equal(oldState, readFixture(statePath)) || !bytes.Equal(oldUsers, readFixture(userRegistryPath)) ||
+				!bytes.Equal(oldConfig, readFixture(sbConf)) {
+				t.Fatal("successor preflight changed existing deployment data")
+			}
+		}
+		if _, err := run("\nn\n", selfPath, "install", "ss2022"); err != nil {
+			t.Fatalf("helper.5 SS2022 fixture installation failed: %v", err)
+		}
+		rejectLegacy()
+		invoke(selfPath, "user", "set-protocols", user.Name, "ws,ss2022")
+		invoke(selfPath, "remove", "ss2022")
+		if !bytes.Contains(readFixture(userRegistryPath), []byte(`"ss2022_key"`)) {
+			t.Fatal("helper.5 did not leave the legacy grant for the preflight test")
+		}
+		rejectLegacy()
+		invoke(selfPath, "user", "set-protocols", user.Name, "ws")
+		invoke(successor, "upgrade", "verify-data")
+		t.Log("OpenRC verified helper.5 upgrade protection for both legacy state and remaining SS2022 grants")
 	}
 
 	local := defaultNATOriginLocalPaths()
@@ -378,8 +424,51 @@ func TestOpenRCIntegration(t *testing.T) {
 	if profile := request(nat, wsRequest(sub, originToken), http.StatusOK); !bytes.Contains(profile, []byte(user.WSUUID)) || !bytes.Contains(readFixture(sbConf), []byte(user.WSUUID)) {
 		t.Fatal("renewing the expired user did not restore the subscription and sing-box configuration")
 	}
+	// Install the upstream single-password listener with a managed WS user
+	// still active. Neither the old nor the new SS name is a user grant.
+	beforeUsers := readFixture(userRegistryPath)
+	if _, err := run("y\n1\n\nn\n", selfPath, "install", "ss"); err != nil {
+		t.Fatalf("SS installation failed: %v", err)
+	}
+	installed, err := loadStateStrict()
+	if err != nil || installed.SS == nil || installed.SS.Password == "" || installed.SS.Method != "2022-blake3-aes-128-gcm" ||
+		installed.WS == nil || installed.WS.UUID != st.WS.UUID || !bytes.Equal(beforeUsers, readFixture(userRegistryPath)) {
+		t.Fatal("SS installation failed to preserve the original WS and managed accounts")
+	}
+	if err := checkUpgradeHealth(false); err != nil {
+		t.Fatal(err)
+	}
+	ssReady := func() bool {
+		return portOwner(installed.SS.Port) == "ours" && udpOwner(installed.SS.Port) == "ours"
+	}
+	if !ssReady() {
+		t.Fatal("SS TCP or UDP listener not running")
+	}
+	profile = request(nat, wsRequest(sub, originToken), http.StatusOK)
+	if !bytes.Contains(profile, []byte(user.WSUUID)) || bytes.Contains(profile, []byte(installed.SS.Password)) ||
+		bytes.Contains(profile, []byte("type: ss")) {
+		t.Fatal("managed WS subscription changed or exposed the standalone SS node")
+	}
+	for _, protocol := range []string{"ss", "ss2022"} {
+		req := apiRequest(fmt.Sprintf(`{"action":"set_protocols","user":"openrc-fixture","protocols":[%q],"request_id":"grant-%s"}`, protocol, protocol))
+		req.Header.Set("Authorization", "Bearer "+apiToken)
+		request(api, req, http.StatusBadRequest)
+	}
+	prompt, err := run("23\n8\n"+user.Name+"\nall\n0\n0\n", selfPath)
+	if err != nil || !bytes.Contains(prompt, []byte("当前授权：ws\n")) ||
+		!bytes.Contains(prompt, []byte("可用协议：ws\n")) || bytes.Contains(prompt, []byte("all、none")) {
+		t.Fatal("managed protocol menu should only list WS")
+	}
+	reg, err := userRegistryFromDisk()
+	if err != nil || len(reg.Users) != 1 || strings.Join(reg.Users[0].Protocols, ",") != "ws" ||
+		reg.Users[0].WSUUID != user.WSUUID || reg.Users[0].SubscriptionToken != user.SubscriptionToken {
+		t.Fatal("setting all protocols changed WS credentials or included the standalone SS node")
+	}
 	invoke(selfPath, "user", "delete", user.Name)
 	request(nat, wsRequest(sub, originToken), http.StatusNotFound)
+	if !bytes.Contains(readFixture(sbConf), []byte(installed.SS.Password)) || !ssReady() {
+		t.Fatal("deleting a managed WS user changed the standalone SS listener")
+	}
 	if err := restoreNATOriginLocal(local, before); err != nil {
 		t.Fatal(err)
 	}
@@ -391,76 +480,29 @@ func TestOpenRCIntegration(t *testing.T) {
 	}
 	t.Log("OpenRC verified HTTPS API authentication, local NAT TLS/WebSocket, isolated subscription, expiry and recovery")
 
-	// The upgraded binary must add and remove a real dual-transport listener
-	// without changing the existing WS account or its generated configuration.
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, selfPath, "install", "ss2022")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	cmd.Stdin = strings.NewReader("\nn\n")
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("SS2022 installation failed: %v", err)
-	}
-	installed, err := loadStateStrict()
-	if err != nil || installed.SS2022 == nil || !installed.SS2022.ready(portOwner, udpOwner) || installed.WS.UUID != st.WS.UUID {
-		t.Fatal("SS2022 failed to start alongside the original WS listener")
-	}
-	// With only the default account, a pre-SS2022 binary could silently
-	// ignore the new state field and still validate the existing WS node.
+	// Both helper.4 and helper.5 would ignore an upstream "ss" state field
+	// while validating the still-present WS listener.
 	backups, err = systemUpgradeBackups().list()
-	if err != nil || len(backups) == 0 {
+	if err != nil || len(backups) == 0 || backups[0].Tag != "v"+strings.TrimPrefix(candidateVersion, "dun-helper ") {
 		t.Fatal("missing pre-upgrade backup")
 	}
 	previous := backups[0]
-	if previous.Tag == "v1.1.6-helper.4" {
-		rollback := exec.CommandContext(ctx, selfPath, "upgrade", "rollback", previous.ID)
-		rollback.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-		rollback.Stdin = strings.NewReader("y\n")
-		output, err := rollback.CombinedOutput()
-		if err == nil || !bytes.Contains(output, []byte("目标版本不支持 SS2022")) ||
-			!installed.SS2022.ready(portOwner, udpOwner) {
-			t.Fatal("rollback did not protect the active SS2022 listener")
-		}
+	output, err := run("y\n", selfPath, "upgrade", "rollback", previous.ID)
+	if err == nil || !bytes.Contains(output, []byte("SS")) || !ssReady() {
+		t.Fatal("rollback did not protect the active SS listener")
 	}
-	invoke(selfPath, "user", "add", "ss-account", "--protocols", "ss2022")
-	if err := checkUpgradeHealth(false); err != nil {
-		t.Fatal(err)
-	}
-	reg, err := userRegistryFromDisk()
-	if err != nil || len(reg.Users) != 1 || reg.Users[0].SS2022Key == "" || !bytes.Contains(readFixture(sbConf), []byte(reg.Users[0].SS2022Key)) {
-		t.Fatal("SS2022 managed credential was not applied")
-	}
-	edit := exec.CommandContext(ctx, selfPath)
-	edit.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	edit.Stdin = strings.NewReader("23\n8\nss-account\nws,ss2022\n0\n0\n")
-	prompt, err := edit.CombinedOutput()
-	if err != nil || !bytes.Contains(prompt, []byte("当前授权：ss2022")) ||
-		!bytes.Contains(prompt, []byte("可用协议：ws,ss2022")) || bytes.Contains(prompt, []byte("all、none")) {
-		t.Fatal("the installed user menu did not show current and available protocols")
-	}
-	updated, err := userRegistryFromDisk()
-	if err != nil || len(updated.Users) != 1 || strings.Join(updated.Users[0].Protocols, ",") != "ws,ss2022" ||
-		updated.Users[0].SS2022Key != reg.Users[0].SS2022Key || !bytes.Contains(readFixture(sbConf), []byte(reg.Users[0].WSUUID)) ||
-		!bytes.Contains(readFixture(sbConf), []byte(reg.Users[0].SS2022Key)) {
-		t.Fatal("changing protocols via the user menu lost a key or failed to update sing-box")
-	}
-	t.Log("OpenRC verified the installed protocol menu and preserved the existing SS2022 key")
-	invoke(selfPath, "user", "delete", "ss-account")
-	invoke(selfPath, "remove", "ss2022")
+	invoke(selfPath, "remove", "ss")
 	if !bytes.Equal(state, readFixture(statePath)) || !bytes.Equal(conf, readFixture(sbConf)) ||
-		portOwner(installed.SS2022.Port) != "" || udpOwner(installed.SS2022.Port) != "" {
-		t.Fatal("SS2022 removal changed the prior WS state or left a listener")
+		portOwner(installed.SS.Port) != "" || udpOwner(installed.SS.Port) != "" {
+		t.Fatal("SS removal changed the prior WS state or left a listener")
 	}
-	t.Log("OpenRC verified SS2022 install, user management and removal alongside WS")
-	if previous.Tag == "v1.1.6-helper.4" {
-		invoke(selfPath, "upgrade", "rollback", previous.ID)
-		if strings.TrimSpace(invoke(selfPath, "version")) != "dun-helper 1.1.6-helper.4" ||
-			!bytes.Equal(state, readFixture(statePath)) || !bytes.Equal(conf, readFixture(sbConf)) {
-			t.Fatal("rollback after SS2022 removal failed to preserve the original WS configuration")
-		}
-		invoke(selfPath, "upgrade", "verify-data")
-		t.Log("OpenRC blocked helper.4 rollback with SS2022 active and verified it after removal")
+	invoke(selfPath, "upgrade", "rollback", previous.ID)
+	if strings.TrimSpace(invoke(selfPath, "version")) != candidateVersion ||
+		!bytes.Equal(state, readFixture(statePath)) || !bytes.Equal(conf, readFixture(sbConf)) {
+		t.Fatal("rollback after SS removal failed to preserve the original WS configuration")
 	}
+	invoke(selfPath, "upgrade", "verify-data")
+	t.Logf("OpenRC blocked %s rollback with SS active and verified it after removal", previous.Tag)
 }
 
 func switchOpenRCFixtureVersion(t *testing.T, successor string) {

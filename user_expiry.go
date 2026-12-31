@@ -171,8 +171,8 @@ func verifyUserDowngrade(uninstall bool) error {
 	if err != nil {
 		return err
 	}
-	if !uninstall && st.SS2022 != nil {
-		return errors.New("旧版不支持 SS2022，请先撤销相关用户授权并卸载该协议")
+	if !uninstall && st.SS != nil {
+		return errors.New("旧版不支持上游 SS 配置，请先执行 dun remove ss")
 	}
 	return checkUserDowngrade(st)
 }

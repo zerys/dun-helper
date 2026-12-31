@@ -197,6 +197,9 @@ func checkUpgradeBackupVersion(target, current upgradeVersion, backups []upgrade
 		if parsed.upstream && target.compare(migrationFloor) < 0 {
 			return errors.New("此版本无法读取原版迁移备份，请选择支持原版迁移的版本")
 		}
+		if parsed.upstream && parsed.String() == "1.1.7" && !supportsUpstreamSS(target) {
+			return errors.New("此版本无法读取原版 1.1.7 迁移备份，请选择支持该版本的备份")
+		}
 		if parsed.helper && target.compare(bridge) < 0 {
 			return unsupported
 		}
@@ -322,7 +325,10 @@ func (u dunUpdater) restoreInterrupted(backup *upgradeBackup) error {
 
 func readUpgradeData() (*State, *natOriginExisting, *natOriginJournal, error) {
 	st, err := loadStateStrict()
-	if err != nil || !st.installed() {
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !st.installed() {
 		return nil, nil, nil, errors.New("没有可验证的现有 dun 节点配置")
 	}
 	if err := systemUserStore().checkJournal(); err != nil {
@@ -416,7 +422,7 @@ func checkUpgradeHealth(public bool) error {
 	if err != nil {
 		return err
 	}
-	if !st.SS2022.ready(portOwner, udpOwner) {
+	if !st.SS.ready(portOwner, udpOwner) {
 		return errors.New("SS2022 TCP 或 UDP 监听未就绪")
 	}
 	direct, err := loadUserAPIHTTPSConfig()

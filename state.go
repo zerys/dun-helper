@@ -92,6 +92,14 @@ type WS struct {
 	Backup   []DNSRecord `json:"backup,omitempty"`
 }
 
+// 高级选项：Shadowsocks 2022，仅建议用于中转纯落地或懂线路的 IPv6 场景
+type SS struct {
+	Port     int    `json:"port"` // TCP + UDP
+	PubPort  int    `json:"pub_port"`
+	Method   string `json:"method"`
+	Password string `json:"password"`
+}
+
 // Mode 为空是假登录页，proxy 是反代 URL
 type Disguise struct {
 	Mode string `json:"mode,omitempty"`
@@ -142,7 +150,7 @@ type State struct {
 	AnyTLS    *AnyTLS     `json:"anytls,omitempty"`
 	WS        *WS         `json:"ws,omitempty"`
 	Hy2       *Hy2        `json:"hy2,omitempty"`
-	SS2022    *SS2022     `json:"ss2022,omitempty"`
+	SS        *SS         `json:"ss,omitempty"`
 	Disguise  Disguise    `json:"disguise"`
 	Token     string      `json:"token,omitempty"`
 	CFIP      CFIPOpt     `json:"cfip"`
@@ -167,10 +175,25 @@ func loadStateStrict() (*State, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return st, nil
 	}
-	if err != nil || json.Unmarshal(data, st) != nil {
+	if err != nil {
 		return nil, errors.New("无法读取有效的 dun 状态文件")
 	}
-	if err := st.validateSS2022(); err != nil {
+	return decodeState(data)
+}
+
+func decodeState(data []byte) (*State, error) {
+	var input *struct {
+		State
+		LegacySS json.RawMessage `json:"ss2022"`
+	}
+	if json.Unmarshal(data, &input) != nil || input == nil {
+		return nil, errors.New("无法读取有效的 dun 状态文件")
+	}
+	if len(input.LegacySS) != 0 {
+		return nil, errors.New("检测到旧版多用户 SS2022，请先在 helper.5 移除用户的 ss2022 授权并执行 dun remove ss2022，再升级")
+	}
+	st := &input.State
+	if err := st.validateSS(); err != nil {
 		return nil, err
 	}
 	return st, nil
@@ -196,7 +219,7 @@ func (s *State) saveLocked() error {
 }
 
 func (s *State) installed() bool {
-	return s.Reality != nil || s.AnyTLS != nil || s.WS != nil || s.Hy2 != nil || s.SS2022 != nil
+	return s.Reality != nil || s.AnyTLS != nil || s.WS != nil || s.Hy2 != nil || s.SS != nil
 }
 
 // 节点域名和证书被谁用着

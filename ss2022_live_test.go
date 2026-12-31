@@ -48,25 +48,30 @@ func ss2022Echo(t *testing.T) int {
 
 func TestSingBoxSS2022Traffic(t *testing.T) {
 	binary := userTestSingBox(t)
+	for _, method := range ss2022Methods {
+		t.Run(method.name, func(t *testing.T) {
+			testSSPasswordRotation(t, binary, method.name)
+		})
+	}
+}
+
+func testSSPasswordRotation(t *testing.T, binary, method string) {
+	t.Helper()
 	dest := ss2022Echo(t)
-	now := time.Now().UTC()
-	st := &State{IP4: "127.0.0.1", SS2022: testSS2022(userTestPort(t))}
-	reg := &UserRegistry{}
-	startServer := func(at time.Time) func() {
+	port := userTestPort(t)
+	st := &State{IP4: "127.0.0.1", SS: &SS{Port: port, PubPort: port, Method: method, Password: newSSPassword(method)}}
+	startServer := func() func() {
 		t.Helper()
-		cfg, _ := sbConfigWithUsers(st, reg, at)
+		cfg, _ := sbConfig(st)
 		cfg["inbounds"].([]any)[0].(map[string]any)["listen"] = "127.0.0.1"
 		cfg["route"] = map[string]any{"final": "direct"}
-		return startUserTestSingBox(t, binary, cfg, st.SS2022.Port)
+		return startUserTestSingBox(t, binary, cfg, st.SS.Port)
 	}
-	startClient := func(link string, serverKeyOnly bool) string {
+	startClient := func(link string) string {
 		t.Helper()
 		out, err := parseSS(link)
 		if err != nil {
 			t.Fatal("cannot import generated SS2022 link")
-		}
-		if serverKeyOnly {
-			out.Config["password"] = st.SS2022.ServerKey
 		}
 		out.Config["tag"] = "client"
 		port := userTestPort(t)
@@ -107,33 +112,13 @@ func TestSingBoxSS2022Traffic(t *testing.T) {
 			}
 		}
 	}
-	stop := startServer(now)
+	stop := startServer()
 	link := defaultManagedUserLinks(st).Links[0]
-	primary := startClient(link, false)
-	check("default", primary, true)
-	check("shared key alone", startClient(link, true), false)
-	u, err := mutateUsers(reg, st, UserRequest{Action: "add", Name: "alice", Expires: "1"}, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	links, err := managedUserLinks(st, u, now)
-	if err != nil || len(links.Links) != 1 {
-		t.Fatal("missing account link")
-	}
-	extra := startClient(links.Links[0], false)
-	check("unregistered", extra, false)
+	primary := startClient(link)
+	check("original password", primary, true)
 	stop()
-	stop = startServer(now)
-	check("registered", extra, true)
-	check("unchanged default", primary, true)
-	stop()
-	u.Enabled = false
-	stop = startServer(now)
-	check("disabled", extra, false)
-	check("default after disable", primary, true)
-	stop()
-	u.Enabled = true
-	startServer(*u.ExpiresAt)
-	check("expired", extra, false)
-	check("default after expiry", primary, true)
+	st.SS.Password = newSSPassword(st.SS.Method)
+	startServer()
+	check("old password after reset", primary, false)
+	check("new password", startClient(defaultManagedUserLinks(st).Links[0]), true)
 }

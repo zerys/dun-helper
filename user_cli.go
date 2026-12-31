@@ -8,10 +8,10 @@ import (
 )
 
 const userCLIHelp = `dun user status [USER]
-dun user add [NAME] [--protocols reality,ws,anytls,hy2,ss2022] [--expires VALUE]
+dun user add [NAME] [--protocols reality,ws,anytls,hy2] [--expires VALUE]
 dun user disable|enable|delete|links USER
 dun user set-expire USER permanent|30|+30|-10|YYYY-MM-DD|RFC3339
-dun user set-protocols USER all|reality,ws,anytls,hy2,ss2022
+dun user set-protocols USER all|reality,ws,anytls,hy2
 dun user check-downgrade
 dun api status|enable|rotate|disable|help`
 
@@ -127,7 +127,7 @@ func askUserProtocols(req *UserRequest, users []UserInfo) bool {
 		}
 	}
 	if len(available) == 0 {
-		warn("暂无可用协议，请先在主菜单安装入站协议")
+		warn("暂无可用协议，请先在主菜单安装 Reality、CF WS、AnyTLS 或 Hysteria2")
 		return false
 	}
 	def := "all"

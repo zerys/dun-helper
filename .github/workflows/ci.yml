@@ -95,6 +95,16 @@ jobs:
             upstream: v1.1.6
             upstream_sha: 9edabbba7587743a88799952bb069f35ceaa5f03bf02e6af552e7c3801716898
             sing_box_sha: eeefe94753321ecf679d5f12e5e7c287889304be50a7185b975a55a6e900fc39
+          - arch: amd64
+            runner: ubuntu-24.04
+            upstream: v1.1.7
+            upstream_sha: bffa3d1e463283a73108065376553ad9489d3cdf8b3b73f497f0ad113f69cfe5
+            sing_box_sha: eeefe94753321ecf679d5f12e5e7c287889304be50a7185b975a55a6e900fc39
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            upstream: v1.1.7
+            upstream_sha: 1b6fd9697558c6a253c96c650ee7ffa08287d61f39c486e90a8c7a4d2e239537
+            sing_box_sha: bac1ea2997b5483704d851bc734a88bad97843c026f3458b6440b064ecc2594f
           - arch: arm64
             runner: ubuntu-24.04-arm
             upstream: v1.1.5
@@ -125,19 +135,27 @@ jobs:
           mkdir -p "$fixtures"
           test "$(go env GOARCH)" = "$ARCH"
           CGO_ENABLED=0 go test -c -o "$fixtures/dun.test" .
-          # Exercise upgrade and rollback using the exact pre-SS2022 release.
-          successor=1.1.6-helper.5
-          case "$ARCH" in
-            amd64) candidate_sha=f3fd90c11caeae3a3b76a1000b3099d0fb54fc2ed56fec798f80ef725a6cbb89 ;;
-            arm64) candidate_sha=7c82a616eec0f1a090988ac545cbdd87856238737840778918176c84e2d00588 ;;
+          # Test both legacy formats. Upstream 1.1.7 migrates directly with SS enabled.
+          successor=1.1.7-helper.1-rc.1
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$successor" -o "$fixtures/successor-dun" .
+          candidate=1.1.6-helper.5
+          case "$ARCH:$UPSTREAM_TAG" in
+            amd64:v1.1.6) candidate_sha=af236226b3799c8681aa5a01e022ddd9cb81a2d13724f3c8aa4dc15bdabd1b2a ;;
+            arm64:v1.1.6) candidate_sha=9b5c586056faf79edb8c07517a11fe2c09c724079e5c2f978443529059def088 ;;
+            arm64:v1.1.5) candidate=1.1.6-helper.4
+                          candidate_sha=7c82a616eec0f1a090988ac545cbdd87856238737840778918176c84e2d00588 ;;
+            *:v1.1.7) candidate="$successor" ;;
             *) exit 1 ;;
           esac
-          curl --fail --location --silent --show-error --retry 3 --max-time 120 \
-            -o "$fixtures/candidate-dun" "https://github.com/zerys/dun-helper/releases/download/v1.1.6-helper.4/dun-linux-$ARCH"
-          printf '%s  %s\n' "$candidate_sha" "$fixtures/candidate-dun" | sha256sum --strict --check
+          if [[ "$candidate" == "$successor" ]]; then
+            cp "$fixtures/successor-dun" "$fixtures/candidate-dun"
+          else
+            curl --fail --location --silent --show-error --retry 3 --max-time 120 \
+              -o "$fixtures/candidate-dun" "https://github.com/zerys/dun-helper/releases/download/v$candidate/dun-linux-$ARCH"
+            printf '%s  %s\n' "$candidate_sha" "$fixtures/candidate-dun" | sha256sum --strict --check
+          fi
           chmod +x "$fixtures/candidate-dun"
-          test "$("$fixtures/candidate-dun" version)" = 'dun-helper 1.1.6-helper.4'
-          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$successor" -o "$fixtures/successor-dun" .
+          test "$("$fixtures/candidate-dun" version)" = "dun-helper $candidate"
           cd "$fixtures"
           curl --fail --location --silent --show-error --retry 3 --max-time 120 \
             -o original-dun "https://github.com/byJoey/dun/releases/download/$UPSTREAM_TAG/dun-linux-$ARCH"

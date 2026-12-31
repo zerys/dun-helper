@@ -1,15 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestUpstreamVersionsAreLocalMigrationSources(t *testing.T) {
-	for _, raw := range []string{"1.1.5", "1.1.6"} {
+	for _, raw := range []string{"1.1.5", "1.1.6", "1.1.7"} {
 		v, err := parseUpgradeVersionOutput("dun " + raw)
 		if err != nil || !v.upstream || v.tag() != "v"+raw {
 			t.Fatalf("upstream version %q: %v, %v", raw, v, err)
@@ -24,22 +27,72 @@ func TestUpstreamVersionsAreLocalMigrationSources(t *testing.T) {
 		if _, err := parseUpgradeVersion(v.tag()); err == nil {
 			t.Fatal("bare upstream tag accepted as a remote upgrade")
 		}
-		if v.compare(mustUpgradeVersion(t, "1.1.6-helper.1-rc.1")) >= 0 {
+		if v.compare(mustUpgradeVersion(t, "1.1.7-helper.1-rc.1")) >= 0 {
 			t.Fatal("candidate not newer than the upstream migration source")
 		}
 	}
-	for _, raw := range []string{"dun 1.1.7", "dun-helper 1.1.6", "dun v1.1.6", "dun 1.1.6+custom"} {
+	for _, raw := range []string{"dun 1.1.8", "dun-helper 1.1.7", "dun v1.1.7", "dun 1.1.7+custom"} {
 		if _, err := parseUpgradeVersionOutput(raw); err == nil {
 			t.Fatalf("unexpected upstream executable output %q accepted", raw)
 		}
 	}
 }
 
+func TestUpstream117MigrationPreservesSS(t *testing.T) {
+	const state = `{"ss":{"port":23456,"pub_port":45678,"method":"2022-blake3-aes-128-gcm","password":"AAECAwQFBgcICQoLDA0ODw=="}}`
+	st, err := decodeState([]byte(state))
+	if err != nil || st.SS == nil {
+		t.Fatal("cannot read upstream SS state")
+	}
+	for _, raw := range []string{"1.1.5", "1.1.6", "1.1.7"} {
+		v, _ := parseUpstreamVersion(raw)
+		if (checkSSRollback(st, v) == nil) != (raw == "1.1.7") {
+			t.Fatalf("unexpected SS migration source compatibility for %s", raw)
+		}
+	}
+	// Match the complete upstream single-password config, including route order and local port.
+	expected := fmt.Sprintf(`{
+		"log":{"level":"warn","timestamp":true},
+		"inbounds":[{"type":"shadowsocks","tag":"ss2022","listen":%q,"listen_port":23456,
+			"method":"2022-blake3-aes-128-gcm","password":"AAECAwQFBgcICQoLDA0ODw=="}],
+		"outbounds":[{"type":"direct","tag":"direct"}],
+		"route":{"rules":[{"action":"sniff"},{"protocol":"bittorrent","action":"reject"},{"ip_is_private":true,"action":"reject"}]}
+	}`, listenAll())
+	got, n, err := marshalSBConfig(st, nil, time.Time{})
+	if err != nil || n != 1 || !sameUpstreamConfig(strings.NewReader(expected), bytes.NewReader(got)) {
+		t.Fatal("migration would change the upstream SS configuration")
+	}
+	changed := strings.Replace(expected, "AAECAwQF", "AQECAwQF", 1)
+	if sameUpstreamConfig(strings.NewReader(changed), bytes.NewReader(got)) {
+		t.Fatal("accepted a different SS password")
+	}
+	ours := func(port int) string {
+		if port != 23456 {
+			t.Fatalf("checked public port instead of the local listener: %d", port)
+		}
+		return "ours"
+	}
+	missing := func(int) string { return "" }
+	if !upstreamMigrationListenersReady(st, ours, ours) ||
+		upstreamMigrationListenersReady(st, missing, ours) ||
+		upstreamMigrationListenersReady(st, ours, missing) {
+		t.Fatal("SS migration must require both TCP and UDP listeners")
+	}
+}
+
 func TestMigrationPreservesConfigAndCanRestoreOriginalOnFailure(t *testing.T) {
+	for _, raw := range []string{"1.1.5", "1.1.6", "1.1.7"} {
+		t.Run(raw, func(t *testing.T) {
+			current, _ := parseUpstreamVersion(raw)
+			testMigrationSwitch(t, current)
+		})
+	}
+}
+
+func testMigrationSwitch(t *testing.T, current upgradeVersion) {
 	for _, failure := range []bool{false, true} {
 		t.Run(map[bool]string{false: "success", true: "restart failure"}[failure], func(t *testing.T) {
 			u, data, calls := testDunUpdater(t)
-			current, _ := parseUpstreamVersion("1.1.6")
 			u.current = func() (upgradeVersion, error) {
 				content, err := os.ReadFile(u.backups.Binary)
 				if err != nil {
@@ -59,7 +112,7 @@ func TestMigrationPreservesConfigAndCanRestoreOriginalOnFailure(t *testing.T) {
 					return nil
 				}
 			}
-			next := mustUpgradeVersion(t, "1.1.6-helper.1-rc.1")
+			next := mustUpgradeVersion(t, "1.1.7-helper.1-rc.1")
 			stage := testUpgradeStage(t, u.backups, next.String())
 			err := u.switchBinary(stage, next, current, currentUpgradeManifest(next.String()))
 			assertUpgradeFile(t, data, `{"users":[{"enabled":true}]}`)
@@ -143,6 +196,14 @@ func TestMigrationBackupsAreNotOpenedByLegacyRollback(t *testing.T) {
 		t.Fatal("allowed rollback to a version unable to read the original backup")
 	}
 	if err := checkUpgradeBackupVersion(candidate, stable, backup); err != nil {
+		t.Fatal(err)
+	}
+	backup = append(backup, upgradeBackup{Tag: "v1.1.7"})
+	next := mustUpgradeVersion(t, "1.1.7-helper.1-rc.1")
+	if err := checkUpgradeBackupVersion(mustUpgradeVersion(t, "1.1.6-helper.5"), next, backup); err == nil {
+		t.Fatal("allowed rollback to a helper unable to read the v1.1.7 backup index")
+	}
+	if err := checkUpgradeBackupVersion(next, mustUpgradeVersion(t, "1.1.7-helper.1"), backup); err != nil {
 		t.Fatal(err)
 	}
 }

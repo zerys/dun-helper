@@ -4,9 +4,9 @@ dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、
 
 ## 主要功能
 
-运行 `dun` 后选择 `23. 用户管理`，可给现有入站添加独立账号、授权协议和设置有效期。有订阅站点时可获取专属订阅。也可用 `dun user` 管理。远程 HTTPS API 默认停用，可通过 dun 自带的 HTTPS 监听器或现有 HTTPS 站点启用。Reality、AnyTLS 或 Hysteria2 单独安装时也可使用此接入方式。[用户管理和 HTTPS API](docs/users.md)
+运行 `dun` 后选择 `24. 用户管理`，可给现有入站添加独立账号、授权协议和设置有效期。有订阅站点时可获取专属订阅。也可用 `dun user` 管理。远程 HTTPS API 默认停用，可通过 dun 自带的 HTTPS 监听器或现有 HTTPS 站点启用。Reality、AnyTLS 或 Hysteria2 单独安装时也可使用此接入方式。[用户管理和 HTTPS API](docs/users.md)
 
-`22. Cloudflare NAT 回源管理` 单独处理 CF WS 端口转发改变 TCP 对端的情况，默认关闭。启用时，Cloudflare 对该主机使用 **Full (strict)**。dun 保留原有 Cloudflare IP 校验，并验证经指定网关到达的请求所携带的主机名及独立回源密钥。脚本可用 `dun nat-origin`。[NAT 部署](docs/podman-nat.md)
+`23. Cloudflare NAT 回源管理` 单独处理 CF WS 端口转发改变 TCP 对端的情况，默认关闭。启用时，Cloudflare 对该主机使用 **Full (strict)**。dun 保留原有 Cloudflare IP 校验，并验证经指定网关到达的请求所携带的主机名及独立回源密钥。脚本可用 `dun nat-origin`。[NAT 部署](docs/podman-nat.md)
 
 主菜单 `19` 和 `dun upgrade` 提供检查、更新和回滚。仓库切换由 `v1.1.5-podman.8` 衔接，之后从 `zerys/dun-helper` 读取发行版。兼容升级可保持现有 NAT 回源启用。`dun update` 仍用于更新 sing-box。[升级、迁移与回滚](docs/upgrade.md)
 
@@ -14,11 +14,11 @@ dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、
 
 **版本差异**　[已发布的 v1.1.6-helper.5](https://github.com/zerys/dun-helper/tree/v1.1.6-helper.5) 使用旧版多用户 SS2022。基于上游 v1.1.7 的版本改用单密码 `ss`。升级前请看[旧 SS 清理和回滚步骤](docs/upgrade.md#ss2022-升级与验证)，先备份并在旧版撤销相应授权和卸载旧 SS。未使用旧 SS 的服务器无需清理。
 
-在基于 v1.1.7 的版本中，运行 `dun` 选择 `24. 安装 Shadowsocks 2022`，或执行 `dun install ss`。可选 AES-128-GCM、AES-256-GCM 和 ChaCha20-Poly1305。与上游一致，SS 默认关闭，不随 `dun install all` 安装。安装需要确认风险，同一端口须同时支持 TCP 和 UDP。无需域名或 Cloudflare。双栈服务器会生成 IPv4 和 IPv6 节点，请确认公布的地址和端口都能从客户端访问。
+运行 `dun` 选择上游第 `22` 项，或执行 `dun install ss`。可选 AES-128-GCM、AES-256-GCM 和 ChaCha20-Poly1305。SS 默认关闭，单独安装时需要确认风险，同一端口须同时支持 TCP 和 UDP。无需域名或 Cloudflare。双栈服务器会生成 IPv4 和 IPv6 节点，请确认公布的地址和端口都能从客户端访问。
 
 **默认账号的链接和订阅会公开服务器地址及 SS 共享密码。** 已有其他协议时，Clash 自动选择组默认排除 SS，仍可手动选择。通过菜单 `10` 改端口，`11` 重置全局密码，`12` 或 `dun remove ss` 卸载。变更入站会重启 sing-box。
 
-`23. 用户管理`、CLI 和 API 的独立账号可使用 Reality、CF WS、AnyTLS 及 Hysteria2。编辑授权时，菜单会列出已安装且支持多用户的协议。输入 `all` 选择全部，或输入 `reality,ws` 这样的列表。普通用户的单独订阅中不含 SS。禁用或到期无法撤销通过其他途径获得的共享密码。[用户菜单和协议授权](docs/users.md#选择可用协议)
+`24. 用户管理`、CLI 和 API 的独立账号可使用 Reality、CF WS、AnyTLS 及 Hysteria2。编辑授权时，菜单会列出已安装且支持多用户的协议。输入 `all` 选择全部，或输入 `reality,ws` 这样的列表。普通用户的单独订阅中不含 SS。禁用或到期无法撤销通过其他途径获得的共享密码。[用户菜单和协议授权](docs/users.md#选择可用协议)
 
 ## 安装和迁移
 
@@ -91,7 +91,7 @@ dun syncip               # 机器换了 IP 以后同步解析
 dun uninstall            # 全部卸载
 ```
 
-上游菜单第 22 项（增强版为第 24 项，`dun install ss`）提供 Shadowsocks 2022 高级选项，不需要域名和 Cloudflare，双栈机器会同时给出 IPv4 和 IPv6 两条链接。这个协议没有 TLS 伪装，国内直连极易被封端口或 IP，只建议放在境外落地机上给中转机对接，日常直连请用 Reality、AnyTLS 或 CF WS。
+菜单第 22 项（`dun install ss`）提供 Shadowsocks 2022 高级选项，不需要域名和 Cloudflare，双栈机器会同时给出 IPv4 和 IPv6 两条链接。这个协议没有 TLS 伪装，国内直连极易被封端口或 IP，只建议放在境外落地机上给中转机对接，日常直连请用 Reality、AnyTLS 或 CF WS。
 
 ## 订阅
 
@@ -259,9 +259,11 @@ dun route rm 2
 | 18 | 更换 Cloudflare 凭据或域名，换了账号节点会跟着搬到新域名 |
 | 20 | 全部卸载 |
 | 21 | 出站分流：WARP、导入落地代理、分流规则、其他流量走哪、测出口 |
-| 22 | Cloudflare NAT 回源管理，查看状态、启用、轮换密钥及停用 |
-| 23 | 用户管理，维护独立节点、订阅、有效期及远程 HTTPS API |
-| 24 | 安装上游单密码 Shadowsocks 2022，使用同一端口的 TCP 和 UDP |
+| 22 | 高级：安装 Shadowsocks 2022（仅中转落地，勿直连） |
+| 23 | Cloudflare NAT 回源管理，查看状态、启用、轮换密钥及停用 |
+| 24 | 用户管理，维护独立节点、订阅、有效期及远程 HTTPS API |
+
+上表适用于当前源码。已发布的 `v1.1.7-helper.1-rc.1` 中，22 是 NAT 回源，23 是用户管理，24 是 Shadowsocks 2022。[候选版菜单](https://github.com/zerys/dun-helper/blob/v1.1.7-helper.1-rc.1/README.md#菜单能做什么)
 
 ## 常见问题
 
@@ -388,6 +390,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main
 维护分支 `helper` 使用 GitHub Actions 构建 Linux amd64 和 arm64 发行资产，并提供 `SHA256SUMS`、`DUN-COMPAT.json`、`install.sh` 和许可声明。
 
 ## 维护与验证
+
+上游已有功能优先沿用原版入口、编号、命令及行为。helper 的新增管理入口依次附在上游菜单末尾。
 
 Debian 和 Alpine 均纳入 CI。隔离的 Alpine OpenRC 集成测试覆盖原版迁移、升级、回滚和本地 HTTPS / WebSocket。Alpine 经公网 Cloudflare 的 NAT 回源仍需在部署环境验证。[Alpine 使用说明](docs/upgrade.md#alpine-openrc)
 

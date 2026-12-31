@@ -1,6 +1,6 @@
 # dun-helper
 
-dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、Alpine OpenRC、LXC 和 Podman。`helper` 是维护分支。各环境使用 `dun` 命令和 `/etc/dun` 配置目录，服务分别由 systemd 或 OpenRC 管理。项目已同步上游 `v1.1.6` 的两项改进。Reality 端口变更或卸载 CF WS 后，若订阅入口变化，dun 会提示并显示新地址。DNS 验证找不到 TXT 记录时，dun 会检查域名的 NS 委派。[上游 v1.1.6 发布说明](https://github.com/byJoey/dun/releases/tag/v1.1.6)
+dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、Alpine OpenRC、LXC 和 Podman。`helper` 是维护分支。各环境使用 `dun` 命令和 `/etc/dun` 配置目录，服务分别由 systemd 或 OpenRC 管理。本分支整合了 [上游 v1.1.7](https://github.com/byJoey/dun/releases/tag/v1.1.7) 的 Shadowsocks 2022 和 Reality 伪装站、CF WS 空闲连接回收修复。下文区分了分支代码与 GitHub Latest 的安装方式。
 
 ## 主要功能
 
@@ -12,25 +12,13 @@ dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、
 
 ### 可选的 Shadowsocks 2022
 
-[`v1.1.6-helper.5` 正式版](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5) 支持 SS2022 多用户。运行 `dun`，选择 `24. 安装 Shadowsocks 2022`，或执行 `dun install ss2022`。[升级、验证及安全回滚](docs/upgrade.md#ss2022-升级与验证)
+**版本差异**　[已发布的 v1.1.6-helper.5](https://github.com/zerys/dun-helper/tree/v1.1.6-helper.5) 使用旧版多用户 SS2022。基于上游 v1.1.7 的版本改用单密码 `ss`。升级前请看[旧 SS 清理和回滚步骤](docs/upgrade.md#ss2022-升级与验证)，先备份并在旧版撤销相应授权和卸载旧 SS。未使用旧 SS 的服务器无需清理。
 
-升级不会自动开启 SS2022，菜单 `4` 和 `dun install all` 仍只安装原来的三个协议。已安装候选版的服务器可沿用现有端口、用户密钥和订阅，无需重新安装协议。
+在基于 v1.1.7 的版本中，运行 `dun` 选择 `24. 安装 Shadowsocks 2022`，或执行 `dun install ss`。可选 AES-128-GCM、AES-256-GCM 和 ChaCha20-Poly1305。与上游一致，SS 默认关闭，不随 `dun install all` 安装。安装需要确认风险，同一端口须同时支持 TCP 和 UDP。无需域名或 Cloudflare。双栈服务器会生成 IPv4 和 IPv6 节点，请确认公布的地址和端口都能从客户端访问。
 
-SS2022 使用 `2022-blake3-aes-128-gcm` 和多用户密钥，直连 VPS 公网 IP。无需域名、证书或 Cloudflare 凭据。客户端须支持 Shadowsocks 2022 多用户模式，双方系统时间需同步。安全组需放行同一端口的 **TCP 和 UDP**。使用 NAT 时，将同一个外网端口的 TCP 和 UDP 转发到所选的监听端口，避开已有的端口映射。
+**默认账号的链接和订阅会公开服务器地址及 SS 共享密码。** 已有其他协议时，Clash 自动选择组默认排除 SS，仍可手动选择。通过菜单 `10` 改端口，`11` 重置全局密码，`12` 或 `dun remove ss` 卸载。变更入站会重启 sing-box。
 
-**SS2022 链接会向获授权用户显示服务器的公网 IP。** 仅希望通过 Cloudflare 提供 WS 服务的账号，请明确只授予 `ws`。新增用户时省略协议会授予所有已安装的协议。
-
-```sh
-dun install ss2022
-dun user add alice --protocols ss2022 --expires 30
-dun user links alice
-```
-
-单独安装时可获取 `ss://` 链接、二维码和本地 Mihomo 配置。已有 Reality 或 CF WS 订阅站点时，也会在授权用户的订阅中提供 SS2022 节点。安装后已有额外用户的授权不变。[给现有用户授权和轮换密钥](docs/users.md#ss2022-授权)
-
-在 `23. 用户管理` 中选择 `3. 新增用户` 或 `8. 设置可用协议`，菜单会列出本机已安装的协议。输入 `all` 选择全部，或输入 `ws,ss2022` 这样的列表。编辑时会显示当前授权，保存会替换整份列表。临时暂停访问用 `4. 禁用用户`，恢复时保留原授权和密钥。[用户菜单说明](docs/users.md#选择可用协议)
-
-通过菜单 `10` 改端口，`11` 重置密钥，`12` 或 `dun remove ss2022` 卸载。变更入站会重启 sing-box，现有连接可能短暂中断。
+`23. 用户管理`、CLI 和 API 的独立账号可使用 Reality、CF WS、AnyTLS 及 Hysteria2。编辑授权时，菜单会列出已安装且支持多用户的协议。输入 `all` 选择全部，或输入 `reality,ws` 这样的列表。普通用户的单独订阅中不含 SS。禁用或到期无法撤销通过其他途径获得的共享密码。[用户菜单和协议授权](docs/users.md#选择可用协议)
 
 ## 安装和迁移
 
@@ -47,7 +35,7 @@ dun upgrade check
 dun upgrade latest
 ```
 
-已有官方原版 `1.1.5` 或 `1.1.6` 的系统使用安装器的 `--migrate`，沿用现有节点和订阅。旧 Podman 版本先安装桥接版 `.8`。旧候选版 `v1.1.6-helper.1-rc.1` 的内置升级仅支持 systemd，运行它的 Alpine 使用引导升级。[原版迁移](docs/upgrade.md#从上游原版迁移) · [Podman 仓库迁移](docs/upgrade.md#从-podman-版本迁移) · [Alpine 引导升级](docs/upgrade.md#alpine-openrc)
+已发布的 helper.5 安装器可用 `--migrate` 迁移上游 `1.1.5` 和 `1.1.6`。迁移上游 `1.1.7` 需使用基于该版本的增强版安装器及二进制，原版单密码 SS 可继续使用。旧 Podman 版本先安装桥接版 `.8`。旧候选版 `v1.1.6-helper.1-rc.1` 的内置升级仅支持 systemd，运行它的 Alpine 使用引导升级。[原版迁移](docs/upgrade.md#从上游原版迁移) · [Podman 仓库迁移](docs/upgrade.md#从-podman-版本迁移) · [Alpine 引导升级](docs/upgrade.md#alpine-openrc)
 
 安装器和自升级自动选择本机架构。项目继续处于稳定维护阶段，重点跟进上游兼容、安全修复和性能回归。`helper.4` 的订阅优化和生产验收范围见[性能优化报告](perf/optimization-report.md)与[生产验收记录](docs/upgrade.md#性能优化生产验收)。
 
@@ -94,12 +82,14 @@ dun
 不想进菜单也可以直接敲命令：
 
 ```bash
-dun install reality      # 只装一个，reality / anytls / ws / all / hy2
+dun install reality      # 只装一个，reality / anytls / ws / all / hy2 / ss（ss 不在 all 里）
 dun links                # 再看一遍订阅和链接
 dun log                  # 看日志
 dun syncip               # 机器换了 IP 以后同步解析
 dun uninstall            # 全部卸载
 ```
+
+上游菜单第 22 项（增强版为第 24 项，`dun install ss`）提供 Shadowsocks 2022 高级选项，不需要域名和 Cloudflare，双栈机器会同时给出 IPv4 和 IPv6 两条链接。这个协议没有 TLS 伪装，国内直连极易被封端口或 IP，只建议放在境外落地机上给中转机对接，日常直连请用 Reality、AnyTLS 或 CF WS。
 
 ## 订阅
 
@@ -393,10 +383,14 @@ Let's Encrypt 按公网 NS 委派查询验证记录。dun 遇到此错误时会�
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=dev" -o dun .
 ```
 
-维护分支 `helper` 使用 GitHub Actions 构建发行资产。正式版 `v1.1.6-helper.2` 提供 Linux amd64 资产。`v1.1.6-helper.3-rc.1` 同时提供两个架构的二进制，并共用 `SHA256SUMS`、`DUN-COMPAT.json` 和 `install.sh`。
+维护分支 `helper` 使用 GitHub Actions 构建 Linux amd64 和 arm64 发行资产，并提供 `SHA256SUMS`、`DUN-COMPAT.json`、`install.sh` 和许可声明。
 
 ## 维护与验证
 
 Debian 和 Alpine 均纳入 CI。隔离的 Alpine OpenRC 集成测试覆盖原版迁移、升级、回滚和本地 HTTPS / WebSocket。Alpine 经公网 Cloudflare 的 NAT 回源仍需在部署环境验证。[Alpine 使用说明](docs/upgrade.md#alpine-openrc)
 
 正式版后进入维护期，暂停新增功能，继续处理安全与稳定性问题。上游同步只准备 PR 和检查结果，维护者审核后手动创建合并提交并删除临时分支。[上游同步](docs/upgrade.md#上游同步)
+
+## 许可
+
+上游 dun 由 byjoey 开发。上游 v1.1.7 采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 许可，包含适用主体及再分发限制。请保留完整版权和许可声明。

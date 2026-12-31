@@ -57,7 +57,7 @@ while [ "$#" -gt 0 ]; do
 done
 case "$url" in
     */releases/latest) printf '%s' "${MOCK_REDIRECT:-}" ;;
-    */releases/download/v1.1.5-helper.1-rc.1/*) cp "$MOCK_ASSETS/${url##*/}" "$out" ;;
+    */releases/download/v1.1.7-helper.1-rc.1/*) cp "$MOCK_ASSETS/${url##*/}" "$out" ;;
     *) exit 1 ;;
 esac
 EOF
@@ -82,9 +82,9 @@ import (
 func main() {
 	switch {
 	case len(os.Args) > 1 && os.Args[1] == "version":
-		fmt.Println("dun-helper 1.1.5-helper.1-rc.1")
+		fmt.Println("dun-helper 1.1.7-helper.1-rc.1")
 	case len(os.Args) > 2 && os.Args[1] == "upgrade" && os.Args[2] == "manifest":
-		fmt.Println(`{"version":"1.1.5-helper.1-rc.1","format":1}`)
+		fmt.Println(`{"version":"1.1.7-helper.1-rc.1","format":1}`)
 	case len(os.Args) == 3 && os.Args[1] == "upgrade" && os.Args[2] == "migrate-upstream":
 		if os.Getenv("MOCK_MIGRATION_FAIL") == "1" {
 			fmt.Fprintln(os.Stderr, "migration rejected by verified candidate")
@@ -151,7 +151,7 @@ migration_source() {
     chmod 0755 "$testdir/bin/dun"
 }
 
-tag=v1.1.5-helper.1-rc.1
+tag=v1.1.7-helper.1-rc.1
 new_case no-stable
 reject '未找到正式发布'
 [ ! -e "$testdir/bin/dun" ]
@@ -272,7 +272,11 @@ reject '找不到可迁移的现有 dun' --migrate "$tag"
 
 new_case migrate-wrong-edition
 migration_source 'dun 1.1.5-podman.8'
-reject '仅可迁移上游 dun 1.1.5 或 1.1.6' --migrate "$tag"
+reject '仅可迁移上游 dun 1.1.5、1.1.6 或 1.1.7' --migrate "$tag"
+
+new_case migrate-unknown-upstream
+migration_source 'dun 1.1.8'
+reject '仅可迁移上游 dun 1.1.5、1.1.6 或 1.1.7' --migrate "$tag"
 
 new_case migrate-no-manager
 migration_source 'dun 1.1.5'
@@ -304,10 +308,13 @@ reject 'migration rejected by verified candidate' --migrate "$tag"
 [ "$("$testdir/bin/dun" version)" = 'dun 1.1.5' ]
 [ "$(cat "$testdir/config/state.json")" = 'existing state' ]
 
-new_case migrate-success
-migration_source 'dun 1.1.6'
-sh "$testdir/install.sh" --migrate "$tag"
-[ "$(cat "$MOCK_MIGRATED")" = 'candidate handled the migration' ]
-[ ! -e "$MOCK_LAUNCHED" ]
-[ "$("$testdir/bin/dun" version)" = 'dun 1.1.6' ]
-[ "$(cat "$testdir/config/sing-box.json")" = 'existing sing-box config' ]
+for upstream in 1.1.6 1.1.7; do
+    new_case "migrate-success-$upstream"
+    migration_source "dun $upstream"
+    sh "$testdir/install.sh" --migrate "$tag"
+    [ "$(cat "$MOCK_MIGRATED")" = 'candidate handled the migration' ]
+    [ ! -e "$MOCK_LAUNCHED" ]
+    [ "$("$testdir/bin/dun" version)" = "dun $upstream" ]
+    [ "$(cat "$testdir/config/state.json")" = 'existing state' ]
+    [ "$(cat "$testdir/config/sing-box.json")" = 'existing sing-box config' ]
+done

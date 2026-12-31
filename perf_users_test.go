@@ -178,10 +178,7 @@ func BenchmarkPerfUserRegistry(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
 					var reg persistedUsers
-					if err := json.Unmarshal(data, &reg); err != nil {
-						b.Fatal(err)
-					}
-					if err := reg.validate(); err != nil {
+					if err := decodePersistedUsers(data, &reg); err != nil {
 						b.Fatal(err)
 					}
 				}

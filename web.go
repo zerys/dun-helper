@@ -75,7 +75,11 @@ func proxyHandler(raw string) http.Handler {
 		return loginHandler(0)
 	}
 	origin := target.Scheme + "://" + target.Host
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.ResponseHeaderTimeout = 20 * time.Second
+	tr.IdleConnTimeout = 60 * time.Second
 	return &httputil.ReverseProxy{
+		Transport: tr,
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(target)
 			r.Out.Host = target.Host
@@ -184,7 +188,12 @@ func wsOriginServer(st *State, nat *natOrigin) *http.Server {
 }
 
 func wsOriginServerWithUserAPI(st *State, nat *natOrigin, api *userAPIHandler) *http.Server {
-	srv := &http.Server{Handler: siteHandlerWithUserAPI(st, true, nat, api), ReadHeaderTimeout: 15 * time.Second, ErrorLog: quietLog}
+	srv := &http.Server{
+		Handler:           siteHandlerWithUserAPI(st, true, nat, api),
+		ReadHeaderTimeout: 15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		ErrorLog:          quietLog,
+	}
 	if nat != nil {
 		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{nat.cert}}
 		srv.Protocols = new(http.Protocols)
@@ -208,6 +217,23 @@ func serveSub(w http.ResponseWriter, clash bool) {
 	io.WriteString(w, subV2ray(st))
 }
 
+func newRealityServer(st *State, ch *certHolder, api *userAPIHandler) *http.Server {
+	return &http.Server{
+		Handler:           siteHandlerWithUserAPI(st, false, nil, api),
+		TLSConfig:         &tls.Config{GetCertificate: ch.get, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}},
+		ReadHeaderTimeout: 15 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		HTTP2: &http.HTTP2Config{
+			SendPingTimeout:  30 * time.Second,
+			PingTimeout:      15 * time.Second,
+			WriteByteTimeout: 30 * time.Second,
+		},
+		ErrorLog: quietLog,
+	}
+}
+
 func serve() {
 	detectOS()
 	st := loadState()
@@ -215,12 +241,7 @@ func serve() {
 	errs := make(chan error, 4)
 	if st.Reality != nil && st.TLS != nil {
 		ch := &certHolder{}
-		srv := &http.Server{
-			Handler:           siteHandlerWithUserAPI(st, false, nil, api),
-			TLSConfig:         &tls.Config{GetCertificate: ch.get, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}},
-			ReadHeaderTimeout: 15 * time.Second,
-			ErrorLog:          quietLog,
-		}
+		srv := newRealityServer(st, ch, api)
 		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", st.Reality.Fallback))
 		if err != nil {
 			log.Fatalf("伪装站监听失败: %v", err)

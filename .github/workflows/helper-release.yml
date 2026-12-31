@@ -96,6 +96,7 @@ jobs:
         shell: bash
         run: |
           cp install.sh dist/install.sh
+          cp LICENSE dist/LICENSE
           cd dist
           cmp DUN-COMPAT-amd64.json DUN-COMPAT-arm64.json
           mv DUN-COMPAT-amd64.json DUN-COMPAT.json
@@ -113,6 +114,7 @@ jobs:
             dist/SHA256SUMS
             dist/DUN-COMPAT.json
             dist/install.sh
+            dist/LICENSE
           if-no-files-found: error
           overwrite: true
 
@@ -148,7 +150,9 @@ jobs:
 
           Alpine OpenRC 支持原版迁移、增强版升级和安全回滚，也可使用多用户管理、有效期、独立订阅、远程 HTTPS API 和 Cloudflare NAT 回源。CI 在 Debian 和 Alpine 上运行测试，并在实际 OpenRC 服务中验证迁移、升级、回滚、到期撤销和本地 HTTPS / WebSocket。
 
-          下载资产 install.sh 支持新机安装。Linux amd64 或 arm64 上通过 systemd 或 OpenRC 运行的官方原版 dun 1.1.5 和 1.1.6 可用 install.sh --migrate 指定此标签迁移，保留原有节点、证书、订阅和 sing-box 配置。迁移会验证下载、备份原版并核对服务。dun update 仍用于更新 sing-box。
+          本版跟进上游 v1.1.7 的 Reality 空闲连接回收和单密码 SS。旧 helper.5 多用户 SS 与新版不兼容，升级前请先备份、撤销旧 SS 授权并卸载旧 SS，至少保留一个其他入站。升级后通过菜单 24 或 dun install ss 新建。SS 只出现在默认账号的节点和订阅中，独立用户支持 Reality、CF WS、AnyTLS 和 Hysteria2。详见[升级步骤](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/upgrade.md#ss2022-升级与验证)。
+
+          安装器支持新机安装及官方原版 dun 1.1.5、1.1.6 和 1.1.7 的迁移。原版 1.1.7 的单密码 SS 可以保留。迁移会验证下载、备份原版并核对服务。dun update 仍用于更新 sing-box。上游采用 MITNC-1.0 许可，详见随附 LICENSE。
 
           GitHub Actions 定时检查 byJoey/dun 的正式发布，快进 main，并在需要时向 helper 创建集成 PR。同步工作流回填测试结论，合并及发布由维护者手动执行。
 
@@ -310,5 +314,5 @@ jobs:
           [安装与迁移](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/README.md#安装和迁移) · [用户菜单与授权](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/users.md#选择可用协议) · [升级、验证及安全回滚](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/upgrade.md#ss2022-升级与验证)
           EOF
           fi
-          gh release create "$GITHUB_REF_NAME" dun-linux-amd64 dun-linux-arm64 SHA256SUMS DUN-COMPAT.json install.sh \
+          gh release create "$GITHUB_REF_NAME" dun-linux-amd64 dun-linux-arm64 SHA256SUMS DUN-COMPAT.json install.sh LICENSE \
             --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" --title "$GITHUB_REF_NAME" --notes-file release-notes.md

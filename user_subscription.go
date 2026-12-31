@@ -112,12 +112,8 @@ func managedUserSubscriptionState(st *State, user *ManagedUser, now time.Time) *
 	view := *st
 	view.Token = ""
 	view.Reality, view.WS, view.AnyTLS, view.Hy2 = nil, nil, nil, nil
-	view.SS2022 = nil
-	if ss := st.SS2022; ss != nil && user.allows("ss2022", now) && ss.acceptsUserKey(user.SS2022Key) {
-		node := *ss
-		node.UserKey = user.SS2022Key
-		view.SS2022 = &node
-	}
+	// The upstream SS password belongs exclusively to the original node.
+	view.SS = nil
 	if st.Reality != nil && st.TLS != nil && user.allows("reality", now) {
 		reality := *st.Reality
 		reality.UUID = user.RealityUUID

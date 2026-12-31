@@ -325,19 +325,36 @@ func (s *State) usedPorts(skip string) map[int]string {
 	if s.AnyTLS != nil && skip != "anytls" {
 		m[s.AnyTLS.Port] = "anytls"
 	}
-	if s.SS2022 != nil && skip != "ss2022" {
-		m[s.SS2022.Port] = "ss2022"
-	}
 	if s.WS != nil {
 		m[s.WS.Inner] = "ws"
 		if skip != "ws" {
 			m[s.WS.Port] = "ws"
 		}
 	}
+	if s.SS != nil && skip != "ss" {
+		m[s.SS.Port] = "ss"
+	}
 	if s.TestPort > 0 {
 		m[s.TestPort] = "test"
 	}
 	return m
+}
+
+func (s *State) udpPortBusy(p int, skip string) bool {
+	if s.Hy2 != nil && skip != "hy2" {
+		if p == s.Hy2.Port || (s.Hy2.HopStart > 0 && p >= s.Hy2.HopStart && p <= s.Hy2.HopEnd) {
+			return true
+		}
+	}
+	if s.SS != nil && skip != "ss" && p == s.SS.Port {
+		return true
+	}
+	for _, o := range s.Outbounds {
+		if lp := toInt(o.Config["listen_port"]); lp > 0 && p == lp {
+			return true
+		}
+	}
+	return false
 }
 
 func randPort(st *State, avoid ...int) int {
@@ -365,8 +382,8 @@ func curPorts(st *State, key string) (int, int) {
 		return st.WS.Port, st.WS.PubPort
 	case key == "hy2" && st.Hy2 != nil:
 		return st.Hy2.Port, st.Hy2.PubPort
-	case key == "ss2022" && st.SS2022 != nil:
-		return st.SS2022.Port, st.SS2022.PubPort
+	case key == "ss" && st.SS != nil:
+		return st.SS.Port, st.SS.PubPort
 	}
 	return 0, 0
 }
@@ -404,7 +421,7 @@ func hasLocalIP(ip string, addrs []net.Addr) bool {
 }
 
 func (st *State) hasMappedPorts() bool {
-	for _, key := range userProtocols {
+	for _, key := range []string{"reality", "anytls", "ws", "hy2", "ss"} {
 		port, pub := curPorts(st, key)
 		if pub > 0 && pub != port {
 			return true
@@ -431,6 +448,19 @@ func selectPortMode(st *State, addrs []net.Addr) string {
 	return portDirect
 }
 
+// SS 在同一外网端口同时使用 TCP、UDP，不能与其他协议共用映射。
+func (st *State) ssPublicConflict(protocol string, port int) bool {
+	if protocol != "ss" {
+		return st.SS != nil && port == st.SS.PubPort
+	}
+	for _, other := range userProtocols {
+		if _, pub := curPorts(st, other); pub == port {
+			return true
+		}
+	}
+	return false
+}
+
 func askPubPort(st *State, p int, protocol string) int {
 	if st.PortMode != portDirect && st.PortMode != portMapped {
 		addrs, _ := net.InterfaceAddrs()
@@ -440,7 +470,7 @@ func askPubPort(st *State, p int, protocol string) int {
 		return p
 	}
 	def := strconv.Itoa(p)
-	if st.ss2022PublicConflict(protocol, p) {
+	if st.ssPublicConflict(protocol, p) {
 		def = ""
 	}
 	for {
@@ -449,7 +479,7 @@ func askPubPort(st *State, p int, protocol string) int {
 			warn("请输入 1-65535 之间的数字")
 			continue
 		}
-		if st.ss2022PublicConflict(protocol, pub) {
+		if st.ssPublicConflict(protocol, pub) {
 			warn("外网端口 %d 与其他节点冲突，SS2022 需要同时映射 TCP 和 UDP", pub)
 			continue
 		}

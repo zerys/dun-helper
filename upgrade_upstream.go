@@ -19,10 +19,12 @@ var upstreamUpgradeHashes = map[string]map[string]string{
 	"amd64": {
 		"1.1.5": "b70d493ed66e18e923fd2e6f5fb5aab67607c1edcc4e11b78684860eb6c620fe",
 		"1.1.6": "9edabbba7587743a88799952bb069f35ceaa5f03bf02e6af552e7c3801716898",
+		"1.1.7": "bffa3d1e463283a73108065376553ad9489d3cdf8b3b73f497f0ad113f69cfe5",
 	},
 	"arm64": {
 		"1.1.5": "e8aa75cdc863a0eefed7196508107c8377ddc4eb4a854841c33183bbe705b0e6",
 		"1.1.6": "2232451caa00263d857d7688a1df148bd8838de0410086da5d5de108212b86ce",
+		"1.1.7": "1b6fd9697558c6a253c96c650ee7ffa08287d61f39c486e90a8c7a4d2e239537",
 	},
 }
 
@@ -32,6 +34,8 @@ func parseUpstreamVersion(raw string) (upgradeVersion, bool) {
 		return upgradeVersion{major: 1, minor: 1, patch: 5, upstream: true}, true
 	case "1.1.6":
 		return upgradeVersion{major: 1, minor: 1, patch: 6, upstream: true}, true
+	case "1.1.7":
+		return upgradeVersion{major: 1, minor: 1, patch: 7, upstream: true}, true
 	default:
 		return upgradeVersion{}, false
 	}
@@ -91,7 +95,7 @@ func migrateUpstreamDun() error {
 	u.health, u.rollbackHealth = checkUpstreamMigrationHealth, checkUpstreamMigrationHealth
 	current, err := u.current()
 	if err != nil || !current.upstream {
-		return errors.Join(fmt.Errorf("仅支持迁移官方 dun 1.1.5 或 1.1.6 Linux %s", runtime.GOARCH), err)
+		return errors.Join(fmt.Errorf("仅支持迁移官方 dun 1.1.5、1.1.6 或 1.1.7 Linux %s", runtime.GOARCH), err)
 	}
 	if pending, err := u.pending(); err != nil {
 		return err
@@ -126,6 +130,9 @@ func migrateUpstreamDun() error {
 	}
 	st, _, _, err := readUpgradeData()
 	if err != nil {
+		return err
+	}
+	if err := checkSSRollback(st, current); err != nil {
 		return err
 	}
 	if err := checkUpstreamMigrationConfig(st); err != nil {
@@ -200,5 +207,6 @@ func upstreamMigrationListenersReady(st *State, tcp, udp func(int) string) bool 
 	return (st.Reality == nil || tcp(st.Reality.Port) == "ours" && tcp(st.Reality.Fallback) == "ours") &&
 		(st.WS == nil || tcp(st.WS.Port) == "ours" && tcp(st.WS.Inner) == "ours") &&
 		(st.AnyTLS == nil || tcp(st.AnyTLS.Port) == "ours") &&
-		(st.Hy2 == nil || udp(st.Hy2.Port) == "ours")
+		(st.Hy2 == nil || udp(st.Hy2.Port) == "ours") &&
+		st.SS.ready(tcp, udp)
 }

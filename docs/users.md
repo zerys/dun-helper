@@ -1,23 +1,25 @@
 # 多用户管理与 HTTPS API
 
-在 root 终端运行 `dun`，进入 `23. 用户管理`。这里可查看账号、添加用户、切换启用状态、删除用户、调整有效期和协议、获取节点及订阅，以及管理远程 API。主菜单 `22` 仍用于 NAT 回源管理。
+本文说明同步上游 [dun v1.1.7](https://github.com/byJoey/dun/releases/tag/v1.1.7) 后的开发分支。计划中的 `v1.1.7-helper.1-rc.1` 尚未发布。GitHub **Latest** 仍为 [`v1.1.6-helper.5`](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5)。该正式版的 [SS2022 多用户说明](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/users.md#ss2022-授权) 仅适用于旧版。准备跨版本升级时先看[迁移步骤](upgrade.md#ss2022-升级与验证)。
 
-新增用户使用现有的 Reality、CF WS、AnyTLS、Hysteria2 或 SS2022 入站。每个用户独立使用 UUID 或认证密码，有订阅站点时也会获得独立订阅 URL。监听地址、端口、域名、证书、Reality 服务端密钥、Cloudflare 规则及同一 Hysteria2 监听器的混淆参数由现有节点共用。`dun` 是受保护的原有账号，也可用 `default` 指定。该账号继续使用原有节点凭据和订阅地址。用户管理与 NAT 回源是独立功能，普通 VPS 或容器可直接在终端管理用户。
+在 root 终端运行 `dun`，进入 `23. 用户管理`。这里可查看账号、添加用户、切换启用状态、删除用户、调整有效期和协议、获取节点及订阅，以及管理远程 API。主菜单 `22` 用于 NAT 回源管理，`24` 单独安装上游的 Shadowsocks 2022。
+
+新增用户可使用已安装的 Reality、CF WS、AnyTLS 和 Hysteria2。每个用户独立使用 UUID 或认证密码，有订阅站点时也会获得独立订阅 URL。监听地址、端口、域名、证书、Reality 服务端密钥、Cloudflare 规则及同一 Hysteria2 监听器的混淆参数由现有节点共用。`dun` 是受保护的原有账号，也可用 `default` 指定。该账号继续使用原有节点凭据和订阅地址。用户管理与 NAT 回源是独立功能，普通 VPS 或容器可直接在终端管理用户。
 
 ## 选择可用协议
 
-进入 `23. 用户管理`。选择 `3. 新增用户` 或 `8. 设置可用协议` 时，菜单从已安装的入站读取可选协议。以一台安装了 Reality、CF WS 和 SS2022 的机器为例，编辑已有账号时会看到以下内容。
+进入 `23. 用户管理`。选择 `3. 新增用户` 或 `8. 设置可用协议` 时，菜单列出本机已安装且支持多用户的协议。以一台安装了 Reality、CF WS、AnyTLS 和 SS2022 的机器为例，编辑已有账号时会看到以下内容。
 
 ```text
 · alice 当前授权：reality,ws
 · 设置会替换原授权。暂停访问请选择「4. 禁用用户」
-· 可用协议：reality,ws,ss2022
+· 可用协议：reality,ws,anytls
 选择协议（all 全部，多个用逗号分隔，0 返回） [0]:
 ```
 
-- 输入 `ws,ss2022` 会保留 WS、增加 SS2022 并移除 Reality。菜单也接受中文逗号。需要保留的协议请一起输入。
+- 输入 `ws,anytls` 会保留 WS、增加 AnyTLS 并移除 Reality。菜单也接受中文逗号。需要保留的协议请一起输入。
 - 输入 `all` 授予屏幕上列出的全部协议。之后安装的新协议不会自动加入已有用户的授权。
-- 新增时回车默认选 `all`，编辑时回车取消。输入 `0` 均可返回。没有已安装的协议时，请先回主菜单安装。
+- 新增时回车默认选 `all`，编辑时回车取消。输入 `0` 均可返回。只安装了 SS2022 时没有可授权的协议，须先安装至少一种多用户协议才能新增账号。
 - 暂停访问用 `4. 禁用用户`，重新开放用 `5. 恢复用户`。禁用会撤销认证并保留原授权、密钥和到期时间。过期用户还需要续期。
 
 ## 命令行管理
@@ -37,30 +39,21 @@ dun user links alice
 dun user delete alice
 ```
 
-`add` 省略名称时自动命名，省略协议时授权创建当时已安装的全部协议。新增协议后，可按需更新已有账号的授权列表。协议名称为 `reality`、`ws`、`anytls`、`hy2`、`ss2022`，也可用 `all` 选择当前已安装的全部协议。最多可新增 256 个账号。用户名支持英文字母、数字、连字符和下划线，须以字母或数字开头，最多 48 字符，比较时忽略大小写。
+`add` 省略名称时自动命名，省略协议时授权创建当时已安装的全部多用户协议。新增协议后，可按需更新已有账号的授权列表。协议名称为 `reality`、`ws`、`anytls`、`hy2`，也可用 `all` 选择当前已安装的全部多用户协议。最多可新增 256 个账号。用户名支持英文字母、数字、连字符和下划线，须以字母或数字开头，最多 48 字符，比较时忽略大小写。
 
-`links` 仅供 root 终端或通过管理 API 认证的管理员调用。它输出节点链接及可用的 v2rayN 和 Mihomo/Clash 订阅，请通过私密渠道交给对应用户。订阅 URL 本身是访问凭据。订阅沿用原有优选 IP 和格式。WS 安装时使用 Cloudflare WS 域名，否则使用 Reality 的 HTTPS 站点。只有 AnyTLS、Hysteria2 或 SS2022 时可获取节点链接，订阅需要已有的 WS 或 Reality 站点。禁用、到期或删除后的订阅返回 HTTP 404。
+`links` 仅供 root 终端或通过管理 API 认证的管理员调用。它输出节点链接及可用的 v2rayN 和 Mihomo/Clash 订阅，请通过私密渠道交给对应用户。订阅 URL 本身是访问凭据。订阅沿用原有优选 IP 和格式。WS 安装时使用 Cloudflare WS 域名，否则使用 Reality 的 HTTPS 站点。没有 WS 或 Reality 站点时，仅可获得节点链接。禁用、到期或删除后的订阅返回 HTTP 404。
 
 当操作改变入站认证配置时，dun 校验新配置并重启 sing-box。短暂重启会断开该 sing-box 进程正在处理的代理连接。配置成功应用后，被禁用、删除或到期用户的旧凭据将无法重新认证。若人工操作报告应用失败，请按错误信息核查运行状态和回滚结果。
 
 ### SS2022 授权
 
-[`v1.1.6-helper.5` 正式版](upgrade.md#ss2022-升级与验证) 支持 `ss2022`。首次安装后，默认用户 `dun` 即可使用。为已有用户授权时，先用 `dun user status alice` 查看现有列表。**设置协议会替换整份授权列表**。例如 Alice 已有 Reality 和 WS，要保留这两项并加上 SS2022，可以执行以下命令。
+上游 SS2022 入站使用一个共享密码。**只有受保护的默认账号 `dun` 的节点和原订阅会包含 SS2022。** 管理员在主菜单选择 `24` 或执行 `dun install ss` 安装，执行 `dun remove ss` 卸载。新版安装和卸载 SS2022 时仅接受协议名 `ss`，旧版的 `ss2022` 参数不再适用。
 
-```sh
-dun user set-protocols alice reality,ws,ss2022
-dun user links alice
-```
+- 用 `dun links`、`dun user links dun` 或通过认证的 API 请求 `{"action":"links","user":"default"}` 可查看默认账号的链接。共享密码和服务器公网 IP 都会出现在节点信息中。请勿把默认账号的链接、二维码或订阅分发给其他用户。
+- 用户管理中的 `status` 展示可管理的协议。选择 `all` 或新增用户时省略协议列表，均不会授予 SS2022。普通用户的单独链接和独立订阅不含 SS 节点。CLI 和 API 的协议列表都拒绝 `ss` 及 `ss2022`。
+- 禁用、删除某个用户或等待账号到期都无法撤销其通过其他途径取得的共享密码。密码泄露时，使用主菜单 `11` 重置 SS 密码，并在所有使用该节点的客户端刷新默认订阅或重新导入节点。
 
-远程管理沿用 `POST /api/v1/users` 的认证、幂等和权限要求。同一操作的 JSON 请求体如下。
-
-```json
-{"action":"set_protocols","user":"alice","protocols":["reality","ws","ss2022"],"request_id":"alice-grant-ss2022-1"}
-```
-
-同一监听器的客户端使用共享服务端密钥和各自的用户密钥，按 `服务端密钥:用户密钥` 组合。只持有服务端密钥无法登录。请勿公开链接或订阅内容。禁用或到期会撤销认证，恢复或续期后可继续使用原链接。要单独换掉一个额外用户的 SS2022 密钥，先从其协议列表移除 `ss2022`，再重新授权。若该账号仅有 SS2022，旧脚本仍可用 `dun user set-protocols alice none` 清空授权，再用 `dun user set-protocols alice ss2022` 生成新密钥。日常暂停访问请用禁用功能。
-
-菜单 `11` 重置 SS2022 会更换服务端密钥和默认用户密钥，所有 SS2022 客户端都要刷新订阅或重新导入。卸载入站会保留用户的协议授权，重装时生成新服务端密钥。若不希望重装后恢复授权，请先从相应用户的协议列表移除 `ss2022`。
+从 helper.5 多用户 SS2022 升级前，请在旧版本完成[备份和授权清理](upgrade.md#ss2022-升级与验证)。旧密钥不会自动转换为共享密码。
 
 ### 有效期
 
@@ -77,7 +70,7 @@ dun user links alice
 
 ## 启用远程管理 API
 
-API 默认停用。普通 Debian KVM、LXC 和 Podman 可用 dun 自带的管理 HTTPS 监听器。已有可信 HTTPS 站点可通过 HTTPS 转发到本机管理监听器。仅安装 Reality、AnyTLS、Hysteria2 或 SS2022 时同样适用。这两种接入方式用你提供的证书，管理流量独立于节点入站及 Cloudflare 配置。Cloudflare 相关权限仅适用于原有节点安装和 NAT HTTPS 接入。已有 Cloudflare NAT HTTPS 接入也可继续使用。
+API 默认停用。普通 Debian KVM、LXC 和 Podman 可用 dun 自带的管理 HTTPS 监听器。已有可信 HTTPS 站点可通过 HTTPS 转发到本机管理监听器。仅安装 Reality、AnyTLS 或 Hysteria2 时同样适用。仅有 SS2022 时可使用独立 HTTPS 接入，但没有可分配给新增用户的协议。这两种接入方式用你提供的证书，管理流量独立于节点入站及 Cloudflare 配置。Cloudflare 相关权限仅适用于原有节点安装和 NAT HTTPS 接入。已有 Cloudflare NAT HTTPS 接入也可继续使用。
 
 各接入共用独立的管理 Token，dun 只保存 SHA256 摘要。启用或轮换时终端会显示一次新 Token，请存入密码管理器。轮换后旧 Token 失效。将 Token 放入 `Authorization: Bearer <API_TOKEN>` 请求头。它具有完整用户管理权限，仅由管理员保管。
 
@@ -161,7 +154,7 @@ dun api help
 | `links` | `user` | `links` 内含 `links`、可用的 `v2ray_subscription` 和 `clash_subscription`，响应含凭据 |
 | `help` | 无 | `valid_actions`、各字段说明及重试说明 |
 
-`days` 使用整数，`30` 设置自现在起 30 天，`-10` 从原到期点扣减，`0` 设为永久。JSON 数字没有 `+30` 写法，延长有效期用 `"expires":"+30"`。`protocols` 例如 `["reality","ws"]`。`set_protocols` 可用 `[]` 撤去所有协议授权。
+`days` 使用整数，`30` 设置自现在起 30 天，`-10` 从原到期点扣减，`0` 设为永久。JSON 数字没有 `+30` 写法，延长有效期用 `"expires":"+30"`。`protocols` 例如 `["reality","ws"]` 或 `["all"]`，可选协议与本机用户管理菜单一致。`set_protocols` 可用 `[]` 撤去所有协议授权。指定 `ss` 或 `ss2022` 会返回 HTTP 400。
 
 写操作必须提供唯一的 `request_id`，也可用 `Idempotency-Key` 请求头，两者同时提供时须一致。ID 长度为 1–64 字符，可用英文字母、数字、点、连字符和下划线。客户端超时后服务器仍可能完成操作，应当用原 ID 和相同请求重试，特别是 `add` 和相对有效期操作。同一个 ID 对应同一操作，服务端保留最多 256 条、有效期 24 小时的处理记录。记录未过期且已满时，新写请求暂时被拒绝。
 
@@ -205,6 +198,6 @@ unset DUN_USER_API_TOKEN
 
 新增用户保存在 `/etc/dun/users.json`，API 摘要在 `/etc/dun/user-api.sha256`，独立 HTTPS 配置在 `/etc/dun/user-api-https.json`，用户配置事务使用 `/etc/dun/users-transaction.json`。把用户库和相关备份视为敏感文件，以 `0600` 保存，保留配置恢复需要的数据。不要把生成的 `sing-box.json` 当成用户库编辑。应用失败时，dun 尝试恢复上一份配置，若未完成请保留事务文件并检查服务状态。
 
-存在独立 HTTPS 配置时，`.7` 会阻止回退至 `.6` 或更早版本。要回滚，请先移除独立 HTTPS 配置并重启 dun，核对本地管理或原有 Cloudflare NAT HTTPS 可用，再执行回滚。原有管理 Token 可供 Cloudflare NAT HTTPS 入口继续使用。
+存在独立 HTTPS 配置时，`podman.7` 会阻止回退至 `podman.6` 或更早版本。要回滚，请先移除独立 HTTPS 配置并重启 dun，核对本地管理或原有 Cloudflare NAT HTTPS 可用，再执行回滚。原有管理 Token 可供 Cloudflare NAT HTTPS 入口继续使用。
 
-手工退回 `.4` 或更早版本前，在当前定制版中停用远程管理 API，逐个删除新增用户，检查 sing-box 已应用撤销，再运行 `dun user check-downgrade`。确认通过后，才换回原版二进制并重启 `dun.service`。直接删除 `users.json` 或替换旧二进制可能让仍在 sing-box 运行配置中的凭据继续生效。保留需要的私密备份，重新启用旧用户数据时先核查已撤销账号。
+手工退回 `podman.4` 或更早版本前，在当前定制版中停用远程管理 API，逐个删除新增用户，检查 sing-box 已应用撤销，再运行 `dun user check-downgrade`。确认通过后，才换回原版二进制并重启 `dun.service`。直接删除 `users.json` 或替换旧二进制可能让仍在 sing-box 运行配置中的凭据继续生效。保留需要的私密备份，重新启用旧用户数据时先核查已撤销账号。

@@ -24,7 +24,7 @@ usage() {
     printf '%s\n' '用法：sh install.sh [vX.Y.Z-helper.N[-rc.N]]' \
         '      sh install.sh --migrate [vX.Y.Z-helper.N[-rc.N]]' \
         '省略版本时只使用 zerys/dun-helper 最新正式发布。' \
-        '--migrate 迁移 systemd 或 OpenRC 上的上游 dun 1.1.5 或 1.1.6。已使用定制版时请运行 dun upgrade。'
+        '--migrate 迁移 systemd 或 OpenRC 上的上游 dun 1.1.5、1.1.6 或 1.1.7。已使用定制版时请运行 dun upgrade。'
 }
 
 migrate=no
@@ -102,8 +102,8 @@ ensure_migration_source() {
     [ "$owner" = 0 ] && [ "$((0$mode & 07022))" -eq 0 ] || fail '现有 dun 二进制的归属或权限不安全'
     installed=$("$target" version </dev/null 2>/dev/null) || fail '无法确认现有 dun 版本'
     case "$installed" in
-        'dun 1.1.5'|'dun 1.1.6') ;;
-        *) fail '仅可迁移上游 dun 1.1.5 或 1.1.6，已使用定制版时请运行 dun upgrade' ;;
+        'dun 1.1.5'|'dun 1.1.6'|'dun 1.1.7') ;;
+        *) fail '仅可迁移上游 dun 1.1.5、1.1.6 或 1.1.7，已使用定制版时请运行 dun upgrade' ;;
     esac
 }
 

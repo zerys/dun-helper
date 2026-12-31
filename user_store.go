@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -94,6 +95,17 @@ func lockConfigFile(path string) (func(), error) {
 	}
 }
 
+// Reject unknown fields (including helper.5 ss2022_key) before a user edit
+// or transaction recovery can silently discard credentials.
+func decodePersistedUsers(input []byte, data *persistedUsers) error {
+	d := json.NewDecoder(bytes.NewReader(input))
+	d.DisallowUnknownFields()
+	if d.Decode(&data) != nil || data == nil || d.Decode(new(any)) != io.EOF || len(data.Receipts) > maxUserReceipts {
+		return errors.New("用户数据库格式无效")
+	}
+	return data.UserRegistry.validate()
+}
+
 func (s userStore) readUsers() (*persistedUsers, error) {
 	file, err := readNATOriginFile(s.registry, true)
 	if err != nil {
@@ -103,7 +115,7 @@ func (s userStore) readUsers() (*persistedUsers, error) {
 	if !file.Present {
 		return data, nil
 	}
-	if json.Unmarshal(file.Data, data) != nil || data.UserRegistry.validate() != nil || len(data.Receipts) > maxUserReceipts {
+	if decodePersistedUsers(file.Data, data) != nil {
 		return nil, errors.New("用户配置无效，请检查备份和文件权限")
 	}
 	return data, nil
@@ -345,7 +357,7 @@ func (s userStore) recover(st *State) (bool, error) {
 	// Recompute the old account set at recovery time, so an account that expired
 	// during the transaction cannot be reintroduced by its previous config.
 	var data persistedUsers
-	if tx.Registry.Present && (json.Unmarshal(tx.Registry.Data, &data) != nil || data.UserRegistry.validate() != nil) {
+	if tx.Registry.Present && decodePersistedUsers(tx.Registry.Data, &data) != nil {
 		return false, errors.New("用户事务中的旧用户配置无效")
 	}
 	currentConfig, n, err := marshalSBConfig(st, &data.UserRegistry, time.Now().UTC())
@@ -380,16 +392,8 @@ func restoreUserFile(path string, file natOriginLocalFile) error {
 }
 
 func marshalSBConfig(st *State, users *UserRegistry, now time.Time) ([]byte, int, error) {
-	if err := st.validateSS2022(); err != nil {
+	if err := st.validateSS(); err != nil {
 		return nil, 0, err
-	}
-	if st.SS2022 != nil && users != nil {
-		for i := range users.Users {
-			u := &users.Users[i]
-			if u.allows("ss2022", now) && !st.SS2022.acceptsUserKey(u.SS2022Key) {
-				return nil, 0, errors.New("SS2022 用户密钥无效或与服务端、默认用户重复")
-			}
-		}
 	}
 	config, n := sbConfigWithUsers(st, users, now)
 	data, err := json.MarshalIndent(config, "", "  ")
@@ -423,7 +427,7 @@ func restartUserSingBox(st *State) error {
 	for attempt := 0; attempt < 15; attempt++ {
 		time.Sleep(200 * time.Millisecond)
 		if attempt >= 3 && svcActive(svcBox) && userListenPortsReady(ports) &&
-			(st.Hy2 == nil || udpOwner(st.Hy2.Port) == "ours") && st.SS2022.ready(portOwner, udpOwner) {
+			(st.Hy2 == nil || udpOwner(st.Hy2.Port) == "ours") && st.SS.ready(portOwner, udpOwner) {
 			return nil
 		}
 	}

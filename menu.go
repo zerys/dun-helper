@@ -13,7 +13,7 @@ import (
 )
 
 func protoLabel(k string) string {
-	return map[string]string{"reality": "Reality 偷自己", "anytls": "AnyTLS", "ws": "CF WS", "hy2": "Hysteria2", "ss2022": "SS2022"}[k]
+	return map[string]string{"reality": "Reality 偷自己", "anytls": "AnyTLS", "ws": "CF WS", "hy2": "Hysteria2", "ss": "Shadowsocks 2022"}[k]
 }
 
 func pickProto(st *State) string {
@@ -30,8 +30,8 @@ func pickProto(st *State) string {
 	if st.Hy2 != nil {
 		ks = append(ks, "hy2")
 	}
-	if st.SS2022 != nil {
-		ks = append(ks, "ss2022")
+	if st.SS != nil {
+		ks = append(ks, "ss")
 	}
 	if len(ks) == 0 {
 		warn("还没装任何协议")
@@ -92,12 +92,16 @@ func showLinks(st *State) {
 		b.WriteString("\n")
 		qrs = append(qrs, l)
 	}
-
-	if st.SS2022 != nil {
-		l := linkSS2022(st, base+"-SS2022")
-		b.WriteString("【SS2022】直连，客户端须支持 Shadowsocks 2022 多用户密钥\n" + l + "\n\n")
-		qrs = append(qrs, l)
+	if st.SS != nil {
+		b.WriteString(fmt.Sprintf("【Shadowsocks 2022】仅中转纯落地 / 进阶 IPv6 用，勿国内直连（%s）\n", st.SS.Method))
+		for _, t := range ssTargets(st) {
+			l := linkSS(st.SS, t.addr, t.port, base+t.suffix)
+			b.WriteString(l + "\n")
+			qrs = append(qrs, l)
+		}
+		b.WriteString("\n")
 	}
+
 	writeFileAtomic(linksPath, []byte(b.String()), 0600)
 	hr()
 	fmt.Print(b.String())
@@ -143,11 +147,12 @@ func changePort(st *State) {
 	oldPort, oldPub := curPorts(st, k)
 	oldSub := subBase(st)
 	var port int
-	if k == "hy2" {
+	switch k {
+	case "hy2":
 		port = askUDPPort(st, oldPort)
-	} else if k == "ss2022" {
-		port = askSS2022Port(st, oldPort)
-	} else {
+	case "ss":
+		port = askSSPort(st, oldPort)
+	default:
 		port = askPort(st, protoLabel(k)+" 新端口", oldPort, k)
 	}
 	addrs, _ := net.InterfaceAddrs()
@@ -161,8 +166,7 @@ func changePort(st *State) {
 	case "hy2":
 		st.Hy2.Port, st.Hy2.PubPort = port, pub
 		fwOpenProto(fmt.Sprint(port), "udp")
-		ssPort, _ := curPorts(st, "ss2022")
-		setHy2Range(st.Hy2, st.PortMode, ssPort)
+		setHy2Range(st, st.Hy2)
 		if st.Hy2.HopStart > 0 {
 			fwOpenProto(fmt.Sprintf("%d:%d", st.Hy2.HopStart, st.Hy2.HopEnd), "udp")
 			info("云安全组请放行 UDP %d 和 %d-%d", pub, st.Hy2.HopStart, st.Hy2.HopEnd)
@@ -171,17 +175,20 @@ func changePort(st *State) {
 		ok("Hy2 监听 UDP %d，外网端口 %d", port, pub)
 		return
 
-	case "ss2022":
-		st.SS2022.Port, st.SS2022.PubPort = port, pub
-		applySS2022Port(st)
-		info("请刷新订阅或重新导入单独的 SS2022 链接")
-		return
 	case "reality":
 		st.Reality.Port, st.Reality.PubPort = port, pub
 	case "anytls":
 		st.AnyTLS.Port, st.AnyTLS.PubPort = port, pub
 	case "ws":
 		st.WS.Port, st.WS.PubPort = port, pub
+	case "ss":
+		st.SS.Port, st.SS.PubPort = port, pub
+		fwOpen(port)
+		fwOpenProto(fmt.Sprint(port), "udp")
+		applyAll(st)
+		ok("Shadowsocks 2022 监听 TCP+UDP %d，外网端口 %d", port, pub)
+		info("云安全组请同时放行 TCP 和 UDP %d", pub)
+		return
 	}
 	fwOpen(port)
 	applyAll(st)
@@ -228,11 +235,8 @@ func resetSecret(st *State) {
 		fresh := newHy2(st.Hy2.Port, st.Hy2.PubPort)
 		fresh.HopStart, fresh.HopEnd = st.Hy2.HopStart, st.Hy2.HopEnd
 		st.Hy2 = fresh
-	case "ss2022":
-		if !confirm("重置 SS2022 服务端和默认用户密钥？所有 SS2022 用户都需刷新订阅或重新导入链接", false) {
-			return
-		}
-		st.SS2022.ServerKey, st.SS2022.UserKey = newSS2022Key(), newSS2022Key()
+	case "ss":
+		st.SS.Password = newSSPassword(st.SS.Method)
 	}
 	applyAll(st)
 	ok("%s 的凭据已重置，旧链接作废", protoLabel(k))
@@ -246,7 +250,7 @@ func removeOne(st *State) {
 	}
 	oldSub := subBase(st)
 	map[string]func(*State){"reality": removeReality, "anytls": removeAnyTLS, "ws": removeWS,
-		"hy2": removeHy2, "ss2022": removeSS2022}[k](st)
+		"hy2": removeHy2, "ss": removeSS}[k](st)
 	subMoved(st, oldSub)
 }
 
@@ -415,21 +419,20 @@ func syncIP(st *State) {
 	o4, o6 := st.IP4, st.IP6
 	detectIP(st)
 	info("公网 IP：%s %s", st.IP4, st.IP6)
-	if o4 == st.IP4 && o6 == st.IP6 && !confirm("IP 没变，还要重写解析？", false) {
+	needDNS := st.TLS != nil || st.WS != nil
+	if o4 == st.IP4 && o6 == st.IP6 && (!needDNS || !confirm("IP 没变，还要重写解析？", false)) {
 		return
 	}
-	if st.TLS == nil && st.WS == nil {
-		showLinks(st)
-		return
-	}
-	c := cfLogin()
-	if st.TLS != nil {
-		st.TLS.RecordID = dnsSet(st, c, st.TLS.Host, false)
-		ok("%s 已指向新 IP", st.TLS.Host)
-	}
-	if st.WS != nil {
-		st.WS.RecordID = dnsSet(st, c, st.WS.Host, true)
-		ok("%s 已指向新 IP", st.WS.Host)
+	if needDNS {
+		c := cfLogin()
+		if st.TLS != nil {
+			st.TLS.RecordID = dnsSet(st, c, st.TLS.Host, false)
+			ok("%s 已指向新 IP", st.TLS.Host)
+		}
+		if st.WS != nil {
+			st.WS.RecordID = dnsSet(st, c, st.WS.Host, true)
+			ok("%s 已指向新 IP", st.WS.Host)
+		}
 	}
 	st.save()
 	showLinks(st)
@@ -489,11 +492,11 @@ func uninstallAll(st *State) {
 	if (st.TLS != nil || st.WS != nil) && cfLoad() == nil {
 		warn("没有 CF 凭据，CF 上的解析和规则要自己删")
 	}
-	if st.SS2022 != nil {
-		removeSS2022(st)
-	}
 	if st.Hy2 != nil {
 		removeHy2(st)
+	}
+	if st.SS != nil {
+		removeSS(st)
 	}
 	if st.WS != nil {
 		removeWSConfigured(st)
@@ -555,11 +558,10 @@ func statusLine(st *State) {
 			h += fmt.Sprintf("（跳跃 %d-%d）", st.Hy2.HopStart, st.Hy2.HopEnd)
 		}
 	}
-	ss := ""
-	if st.SS2022 != nil {
-		ss = fmt.Sprintf("TCP/UDP %d", st.SS2022.Port)
+	fmt.Printf("  Hysteria2: %s\n", p(st.Hy2 != nil, h))
+	if st.SS != nil {
+		fmt.Printf("  Shadowsocks 2022: TCP+UDP %d（%s，仅中转落地）\n", st.SS.Port, st.SS.Method)
 	}
-	fmt.Printf("  Hysteria2: %s   SS2022: %s\n", p(st.Hy2 != nil, h), p(st.SS2022 != nil, ss))
 	if st.TLS != nil {
 		fmt.Printf("  节点域名: %s\n", st.TLS.Host)
 	}
@@ -616,7 +618,7 @@ func menu(st *State, initialize func() *State, nat *natOriginMenuUI) {
 ────────────────────────────────────────────
  21. 出站分流：WARP、落地代理
 `)
-		fmt.Printf(" 22. Cloudflare NAT 回源管理 %s\n 23. 用户管理\n 24. 安装 Shadowsocks 2022（SS2022，TCP / UDP）\n  0. 退出\n", natOriginMenuBadge(nat.read(st).Label))
+		fmt.Printf(" 22. Cloudflare NAT 回源管理 %s\n 23. 用户管理\n 24. 安装 Shadowsocks 2022（仅默认账号，TCP / UDP）\n  0. 退出\n", natOriginMenuBadge(nat.read(st).Label))
 		choice := ask("请选择", "")
 		switch choice {
 		case "0", "q":
@@ -660,8 +662,9 @@ func menu(st *State, initialize func() *State, nat *natOriginMenuUI) {
 			installHy2(st)
 			showLinks(st)
 		case "24":
-			installSS2022(st)
-			showLinks(st)
+			if installSS(st) {
+				showLinks(st)
+			}
 		case "6":
 			showLinks(st)
 		case "7":

@@ -127,7 +127,7 @@ func TestSingBoxManagedUsersAllProtocolConfig(t *testing.T) {
 		WS:     &WS{Host: "ws.example.org", Inner: userTestPort(t), UUID: newUUID(), Path: "/ws"},
 		AnyTLS: &AnyTLS{Port: userTestPort(t), Password: newUUID()},
 		Hy2:    newHy2(userTestPort(t), 443),
-		SS2022: testSS2022(userTestPort(t)),
+		SS:     testSingleSS(userTestPort(t)),
 	}
 	now, users := time.Now(), &UserRegistry{}
 	if _, err := mutateUsers(users, st, UserRequest{Action: "add", Name: "all-protocols"}, now); err != nil {

@@ -256,7 +256,7 @@ func runDunRollback(u dunUpdater, id string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := checkSS2022Rollback(st, target); err != nil {
+	if err := checkSSRollback(st, target); err != nil {
 		return false, err
 	}
 	if pending != nil {

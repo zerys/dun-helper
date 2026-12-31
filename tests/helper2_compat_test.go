@@ -31,7 +31,7 @@ func TestHelper2DualArchRelease(t *testing.T) {
 	}
 	metadata := githubUpgradeRelease{TagName: tag, Prerelease: target.candidate != 0}
 	byURL := make(map[string]githubUpgradeAsset)
-	for _, name := range []string{"dun-linux-amd64", "dun-linux-arm64", "DUN-COMPAT.json", "install.sh", "SHA256SUMS"} {
+	for _, name := range []string{"dun-linux-amd64", "dun-linux-arm64", "DUN-COMPAT.json", "install.sh", "SHA256SUMS", "LICENSE"} {
 		f, err := os.Open(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)

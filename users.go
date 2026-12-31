@@ -26,7 +26,7 @@ var (
 	userNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$`)
 	userUUIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 	userKeyPattern  = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	userProtocols   = []string{"reality", "ws", "anytls", "hy2", "ss2022"}
+	userProtocols   = []string{"reality", "ws", "anytls", "hy2"}
 )
 
 type ManagedUser struct {
@@ -40,7 +40,6 @@ type ManagedUser struct {
 	WSUUID            string     `json:"ws_uuid"`
 	AnyTLSPassword    string     `json:"anytls_password"`
 	Hy2Password       string     `json:"hy2_password"`
-	SS2022Key         string     `json:"ss2022_key,omitempty"`
 }
 
 type UserRegistry struct {
@@ -122,15 +121,6 @@ func (reg *UserRegistry) validate() error {
 			}
 			seen[protocol] = true
 		}
-		if seen["ss2022"] != (u.SS2022Key != "") {
-			return errors.New("用户的 SS2022 授权与密钥不匹配")
-		}
-		if u.SS2022Key != "" {
-			if !validSS2022Key(u.SS2022Key) || credentials[u.SS2022Key] {
-				return errors.New("用户数据库包含无效或重复的 SS2022 密钥")
-			}
-			credentials[u.SS2022Key] = true
-		}
 		if u.ExpiresAt != nil {
 			if !validUserTime(*u.ExpiresAt) {
 				return errors.New("用户数据库包含无效的到期时间")
@@ -163,14 +153,14 @@ func installedUserProtocols(st *State) []string {
 	if st.Hy2 != nil {
 		protocols = append(protocols, "hy2")
 	}
-	if st.SS2022 != nil {
-		protocols = append(protocols, "ss2022")
-	}
 	return protocols
 }
 
 func requestedUserProtocols(requested, available []string) ([]string, error) {
 	if len(requested) == 1 && strings.EqualFold(strings.TrimSpace(requested[0]), "all") {
+		if len(available) == 0 {
+			return nil, fmt.Errorf("%w：尚未安装支持多用户的协议", errUserInvalid)
+		}
 		return available, nil
 	}
 	seen := make(map[string]bool, len(userProtocols))
@@ -273,20 +263,11 @@ func mutateUsers(reg *UserRegistry, st *State, req UserRequest, now time.Time) (
 		if err != nil {
 			return nil, err
 		}
-		u.setProtocols(protocols)
+		u.Protocols = protocols
 	default:
 		return nil, fmt.Errorf("%w：未知用户操作", errUserInvalid)
 	}
 	return u, nil
-}
-
-func (u *ManagedUser) setProtocols(protocols []string) {
-	u.Protocols = protocols
-	if !slices.Contains(protocols, "ss2022") {
-		u.SS2022Key = ""
-	} else if u.SS2022Key == "" {
-		u.SS2022Key = newSS2022Key()
-	}
 }
 
 func addManagedUser(reg *UserRegistry, st *State, req UserRequest, now time.Time) (*ManagedUser, error) {
@@ -325,7 +306,7 @@ func addManagedUser(reg *UserRegistry, st *State, req UserRequest, now time.Time
 		}
 	}
 	if len(protocols) == 0 {
-		return nil, fmt.Errorf("%w：新增用户至少需要一个已安装协议", errUserInvalid)
+		return nil, fmt.Errorf("%w：新增用户至少需要一个已安装的多用户协议", errUserInvalid)
 	}
 	var at *time.Time
 	if req.Expires != "" || req.Days != nil {
@@ -336,10 +317,9 @@ func addManagedUser(reg *UserRegistry, st *State, req UserRequest, now time.Time
 		}
 	}
 	u := ManagedUser{
-		ID: newUUID(), Name: name, Enabled: true, ExpiresAt: at,
+		ID: newUUID(), Name: name, Enabled: true, ExpiresAt: at, Protocols: protocols,
 		SubscriptionToken: randHex(32), RealityUUID: newUUID(), WSUUID: newUUID(), AnyTLSPassword: randHex(32), Hy2Password: randHex(32),
 	}
-	u.setProtocols(protocols)
 	reg.Users = append(reg.Users, u)
 	return &reg.Users[len(reg.Users)-1], nil
 }
@@ -401,8 +381,6 @@ func managedInboundUsers(reg *UserRegistry, protocol, fallback string, now time.
 				credential = u.AnyTLSPassword
 			case "hy2":
 				credential = u.Hy2Password
-			case "ss2022":
-				credential = u.SS2022Key
 			}
 			users = append(users, inboundUser(protocol, u.Name, credential))
 		}

@@ -1,6 +1,6 @@
 # 多用户管理与 HTTPS API
 
-本文说明同步上游 [dun v1.1.7](https://github.com/byJoey/dun/releases/tag/v1.1.7) 后的开发分支。计划中的 `v1.1.7-helper.1-rc.1` 尚未发布。GitHub **Latest** 仍为 [`v1.1.6-helper.5`](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5)。该正式版的 [SS2022 多用户说明](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/users.md#ss2022-授权) 仅适用于旧版。准备跨版本升级时先看[迁移步骤](upgrade.md#ss2022-升级与验证)。
+本文适用于基于上游 dun v1.1.7 的候选版 `v1.1.7-helper.1-rc.1`。从正式版 helper.5 升级前，请先阅读[迁移步骤](upgrade.md#ss2022-升级与验证)。仍使用 helper.5 时请参考[该版的 SS2022 多用户说明](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/users.md#ss2022-授权)。
 
 在 root 终端运行 `dun`，进入 `23. 用户管理`。这里可查看账号、添加用户、切换启用状态、删除用户、调整有效期和协议、获取节点及订阅，以及管理远程 API。主菜单 `22` 用于 NAT 回源管理，`24` 单独安装上游的 Shadowsocks 2022。
 

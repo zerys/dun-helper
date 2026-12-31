@@ -24,6 +24,8 @@ dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、
 
 正式版 `v1.1.6-helper.5` 提供 Linux amd64 和 arm64 二进制。尚未安装 dun 的服务器可使用 GitHub **Latest** 的安装器。以 root 身份在交互式终端运行。Alpine 可用默认 Shell 下载安装脚本。[正式发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5) · [Alpine 安装命令](docs/upgrade.md#alpine-openrc)
 
+试用候选版请执行 `dun upgrade install v1.1.7-helper.1-rc.1`。用过旧版多用户 SS 的服务器需先按指南清理旧授权和入站。[候选版发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1-rc.1) · [升级与验收](docs/upgrade.md#ss2022-升级与验证)
+
 ```bash
 bash <(curl -fsSL https://github.com/zerys/dun-helper/releases/latest/download/install.sh)
 ```
@@ -259,7 +261,7 @@ dun route rm 2
 | 21 | 出站分流：WARP、导入落地代理、分流规则、其他流量走哪、测出口 |
 | 22 | Cloudflare NAT 回源管理，查看状态、启用、轮换密钥及停用 |
 | 23 | 用户管理，维护独立节点、订阅、有效期及远程 HTTPS API |
-| 24 | 安装 Shadowsocks 2022，使用同一端口的 TCP 和 UDP（helper.5 候选版） |
+| 24 | 安装上游单密码 Shadowsocks 2022，使用同一端口的 TCP 和 UDP |
 
 ## 常见问题
 

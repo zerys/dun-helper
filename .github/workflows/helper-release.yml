@@ -60,8 +60,8 @@ jobs:
           cd dist
           LC_ALL=C file "$asset" | grep -E "ELF 64-bit.*$ELF_MACHINE.*statically linked"
           test "$(./"$asset" version)" = "dun-helper $version"
-          ./"$asset" help | grep -F 'ss2022' > /dev/null
-          ./"$asset" user help | grep -F 'ss2022' > /dev/null
+          ./"$asset" help | grep -F 'dun install <reality|anytls|ws|all|hy2|ss>' > /dev/null
+          ./"$asset" user help | grep -Fx 'dun user set-protocols USER all|reality,ws,anytls,hy2' > /dev/null
           ./"$asset" api help > /dev/null
           ./"$asset" upgrade help > /dev/null
           ./"$asset" upgrade manifest > "DUN-COMPAT-$ARCH.json"
@@ -170,6 +170,16 @@ jobs:
 
           [配置、部署、验证与回滚](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/podman-nat.md)
           EOF
+          if [[ "$GITHUB_REF_NAME" == v1.1.7-helper.1-rc.1 ]]; then
+            cat >> release-notes.md <<'EOF'
+
+          ## 候选版验收
+
+          已运行 dun-helper 的服务器可执行 `dun upgrade install v1.1.7-helper.1-rc.1`。使用过 helper.5 多用户 SS 的服务器请先备份并完成上文的旧 SS 清理。升级后运行 `dun version`、`dun upgrade verify-data` 和 `dun upgrade list`，检查原有节点、用户及订阅，再通过 `dun install ss` 按需建节点。
+
+          本版通过 Debian、Alpine 双架构 CI 和 OpenRC 集成测试。三种 SS 加密方式的 TCP、UDP 及密码轮换均经过 sing-box 回环验证。生产 VPS、公网 Cloudflare 链路和各客户端仍需验收。GitHub Latest 继续提供正式版。
+          EOF
+          fi
           if [[ "$GITHUB_REF_NAME" == v1.1.6-helper.3-rc.1 ]]; then
             cat >> release-notes.md <<'EOF'
 

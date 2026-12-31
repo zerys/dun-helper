@@ -1,14 +1,14 @@
 # 多用户管理与 HTTPS API
 
-本文适用于基于上游 dun v1.1.7 的候选版 `v1.1.7-helper.1-rc.1`。从正式版 helper.5 升级前，请先阅读[迁移步骤](upgrade.md#ss2022-升级与验证)。仍使用 helper.5 时请参考[该版的 SS2022 多用户说明](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/users.md#ss2022-授权)。
+本文适用于当前源码。已发布的 `v1.1.7-helper.1-rc.1` 和 helper.5 通过第 23 项进入用户管理。从正式版 helper.5 升级前，请先阅读[迁移步骤](upgrade.md#ss2022-升级与验证)。仍使用 helper.5 时请参考[该版的 SS2022 多用户说明](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/users.md#ss2022-授权)。
 
-在 root 终端运行 `dun`，进入 `23. 用户管理`。这里可查看账号、添加用户、切换启用状态、删除用户、调整有效期和协议、获取节点及订阅，以及管理远程 API。主菜单 `22` 用于 NAT 回源管理，`24` 单独安装上游的 Shadowsocks 2022。
+在 root 终端运行 `dun`，进入 `24. 用户管理`。这里可查看账号、添加用户、切换启用状态、删除用户、调整有效期和协议、获取节点及订阅，以及管理远程 API。
 
 新增用户可使用已安装的 Reality、CF WS、AnyTLS 和 Hysteria2。每个用户独立使用 UUID 或认证密码，有订阅站点时也会获得独立订阅 URL。监听地址、端口、域名、证书、Reality 服务端密钥、Cloudflare 规则及同一 Hysteria2 监听器的混淆参数由现有节点共用。`dun` 是受保护的原有账号，也可用 `default` 指定。该账号继续使用原有节点凭据和订阅地址。用户管理与 NAT 回源是独立功能，普通 VPS 或容器可直接在终端管理用户。
 
 ## 选择可用协议
 
-进入 `23. 用户管理`。选择 `3. 新增用户` 或 `8. 设置可用协议` 时，菜单列出本机已安装且支持多用户的协议。以一台安装了 Reality、CF WS、AnyTLS 和 SS2022 的机器为例，编辑已有账号时会看到以下内容。
+在用户管理中选择 `3. 新增用户` 或 `8. 设置可用协议`，菜单会列出本机已安装且支持多用户的协议。以一台安装了 Reality、CF WS、AnyTLS 和 SS2022 的机器为例，编辑已有账号时会看到以下内容。
 
 ```text
 · alice 当前授权：reality,ws
@@ -47,7 +47,7 @@ dun user delete alice
 
 ### SS2022 授权
 
-上游 SS2022 入站使用一个共享密码。**只有受保护的默认账号 `dun` 的节点和原订阅会包含 SS2022。** 管理员在主菜单选择 `24` 或执行 `dun install ss` 安装，执行 `dun remove ss` 卸载。新版安装和卸载 SS2022 时仅接受协议名 `ss`，旧版的 `ss2022` 参数不再适用。
+上游 SS2022 入站使用一个共享密码。**只有受保护的默认账号 `dun` 的节点和原订阅会包含 SS2022。** 管理员可执行 `dun install ss` 安装，执行 `dun remove ss` 卸载。
 
 - 用 `dun links`、`dun user links dun` 或通过认证的 API 请求 `{"action":"links","user":"default"}` 可查看默认账号的链接。共享密码和服务器公网 IP 都会出现在节点信息中。请勿把默认账号的链接、二维码或订阅分发给其他用户。
 - 用户管理中的 `status` 展示可管理的协议。选择 `all` 或新增用户时省略协议列表，均不会授予 SS2022。普通用户的单独链接和独立订阅不含 SS 节点。CLI 和 API 的协议列表都拒绝 `ss` 及 `ss2022`。

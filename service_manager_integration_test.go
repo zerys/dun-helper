@@ -454,7 +454,7 @@ func TestOpenRCIntegration(t *testing.T) {
 		req.Header.Set("Authorization", "Bearer "+apiToken)
 		request(api, req, http.StatusBadRequest)
 	}
-	prompt, err := run("23\n8\n"+user.Name+"\nall\n0\n0\n", selfPath)
+	prompt, err := run("24\n8\n"+user.Name+"\nall\n0\n0\n", selfPath)
 	if err != nil || !bytes.Contains(prompt, []byte("当前授权：ws\n")) ||
 		!bytes.Contains(prompt, []byte("可用协议：ws\n")) || bytes.Contains(prompt, []byte("all、none")) {
 		t.Fatal("managed protocol menu should only list WS")

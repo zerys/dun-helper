@@ -26,7 +26,7 @@ func TestMainMenuNATDispatchWithoutInitialization(t *testing.T) {
 			return nil
 		},
 	}
-	stdout, stderr := runNATMenuTest(t, "99\n19\n6\n22\n2\n5\n22\n0\n23\n11\nq\n", func() {
+	stdout, stderr := runNATMenuTest(t, "99\n19\n6\n23\n2\n5\n23\n0\n24\n11\nq\n", func() {
 		menu(&State{}, func() *State {
 			initializations++
 			return &State{}
@@ -36,18 +36,18 @@ func TestMainMenuNATDispatchWithoutInitialization(t *testing.T) {
 		t.Fatalf("main menu initialized %d times and ran %d explicit checks", initializations, checks)
 	}
 	legacy := strings.Index(stdout, "21. 出站分流")
-	entry := strings.Index(stdout, "22. Cloudflare NAT 回源管理")
-	users := strings.Index(stdout, "23. 用户管理")
-	ss := strings.Index(stdout, "24. 安装 Shadowsocks 2022")
+	ss := strings.Index(stdout, "22. 高级：安装 Shadowsocks 2022（仅中转落地，勿直连）")
+	entry := strings.Index(stdout, "23. Cloudflare NAT 回源管理")
+	users := strings.Index(stdout, "24. 用户管理")
 	exit := strings.Index(stdout, "0. 退出")
-	if legacy < 0 || entry <= legacy || users <= entry || ss <= users || exit <= ss || !strings.Contains(stdout, "[已启用]") {
+	if legacy < 0 || ss <= legacy || entry <= ss || users <= entry || exit <= users || !strings.Contains(stdout, "[已启用]") {
 		t.Fatal("NAT and user management should follow the original entries and precede exit")
 	}
 	if strings.Count(stderr, "5. 返回主菜单") != 3 || !strings.Contains(stderr, "Cloudflare 预检通过") {
 		t.Fatalf("submenu did not loop after checking or return on both return choices: %q", stderr)
 	}
 	if !strings.Contains(stderr, "远程 API 管理") {
-		t.Fatal("option 23 did not open the user management submenu")
+		t.Fatal("option 24 did not open the user management submenu")
 	}
 	if !strings.Contains(stderr, "dun-helper 升级") || !strings.Contains(stderr, "更新至指定版本") {
 		t.Fatal("option 19 did not open the distribution upgrade submenu")
@@ -59,14 +59,18 @@ func TestMainMenuInitializesWhenUsingOriginalEntry(t *testing.T) {
 	nat := &natOriginMenuUI{read: func(*State) natOriginMenuStatus {
 		return natOriginMenuStatus{Label: natOriginMenuDisabled}
 	}}
-	_, stderr := runNATMenuTest(t, "21\n0\n21\n0\n0\n", func() {
-		menu(&State{}, func() *State {
+	st := &State{}
+	_, stderr := runNATMenuTest(t, "21\n0\n21\n0\n22\n\n\n0\n", func() {
+		menu(st, func() *State {
 			initializations++
-			return &State{}
+			return st
 		}, nat)
 	})
 	if initializations != 1 || strings.Count(stderr, "添加 WARP") < 2 {
 		t.Fatalf("legacy option was not initialized once and shown twice: %d", initializations)
+	}
+	if st.SS != nil || !strings.Contains(stderr, "已取消安装 Shadowsocks 2022") {
+		t.Fatal("option 22 must use the upstream SS install prompt and default to cancel")
 	}
 }
 

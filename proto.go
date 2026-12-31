@@ -655,11 +655,11 @@ func askSSPort(st *State, def int) int {
 			warn("%d 已经分给本脚本的其他协议了", p)
 			continue
 		}
-		if o := portOwner(p); o != "" && p != current {
+		if o := portOwner(p); o != "" && o != "ours" && p != current {
 			warn("TCP %d 被 %s 占用，换一个", p, o)
 			continue
 		}
-		if o := udpOwner(p); o != "" && p != current {
+		if o := udpOwner(p); o != "" && o != "ours" && p != current {
 			warn("UDP %d 被 %s 占用，换一个", p, o)
 			continue
 		}
@@ -673,7 +673,6 @@ func installSS(st *State) bool {
 		return false
 	}
 	hr()
-	warn("SS 仅使用一个共享密码，默认订阅会包含它。用户禁用、到期不会撤销已分享的 SS 密码。")
 	warn("高危提醒：Shadowsocks 2022 没有 TLS 伪装，国内直连极易被封端口甚至封 IP！")
 	warn("它只适合放在境外落地机上给国内中转机对接，或给熟悉线路的进阶用户跑 IPv6 落地。")
 	warn("日常直连翻墙请用 Reality 偷自己、AnyTLS 或 CF WS，新手不要装这个。")

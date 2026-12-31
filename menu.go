@@ -613,12 +613,13 @@ func menu(st *State, initialize func() *State, nat *natOriginMenuUI) {
  16. IP 变了：同步解析
  17. 更换节点域名
  18. 更换 Cloudflare 凭据 / 域名
- 19. 升级 / 回滚 dun-helper
+ 19. 更新 dun
  20. 全部卸载
 ────────────────────────────────────────────
  21. 出站分流：WARP、落地代理
+ 22. 高级：安装 Shadowsocks 2022（仅中转落地，勿直连）
 `)
-		fmt.Printf(" 22. Cloudflare NAT 回源管理 %s\n 23. 用户管理\n 24. 安装 Shadowsocks 2022（仅默认账号，TCP / UDP）\n  0. 退出\n", natOriginMenuBadge(nat.read(st).Label))
+		fmt.Printf(" 23. Cloudflare NAT 回源管理 %s\n 24. 用户管理\n  0. 退出\n", natOriginMenuBadge(nat.read(st).Label))
 		choice := ask("请选择", "")
 		switch choice {
 		case "0", "q":
@@ -628,14 +629,14 @@ func menu(st *State, initialize func() *State, nat *natOriginMenuUI) {
 				return
 			}
 			continue
-		case "22":
+		case "23":
 			nat.run(st)
 			continue
-		case "23":
+		case "24":
 			userMenu(runUserRequest)
 			continue
 		}
-		if n, err := strconv.Atoi(choice); err != nil || n < 1 || n > 24 || strconv.Itoa(n) != choice {
+		if n, err := strconv.Atoi(choice); err != nil || n < 1 || n > 22 || strconv.Itoa(n) != choice {
 			continue
 		}
 		// 仅进入菜单或管理 NAT 时沿用现有配置；选原有功能时才执行原版初始化。
@@ -661,10 +662,6 @@ func menu(st *State, initialize func() *State, nat *natOriginMenuUI) {
 		case "5":
 			installHy2(st)
 			showLinks(st)
-		case "24":
-			if installSS(st) {
-				showLinks(st)
-			}
 		case "6":
 			showLinks(st)
 		case "7":
@@ -697,6 +694,10 @@ func menu(st *State, initialize func() *State, nat *natOriginMenuUI) {
 		case "21":
 			routeMenu(st)
 			continue
+		case "22":
+			if installSS(st) {
+				showLinks(st)
+			}
 		}
 		pause()
 	}

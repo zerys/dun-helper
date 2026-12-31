@@ -136,7 +136,7 @@ jobs:
           test "$(go env GOARCH)" = "$ARCH"
           CGO_ENABLED=0 go test -c -o "$fixtures/dun.test" .
           # Test both legacy formats. Upstream 1.1.7 migrates directly with SS enabled.
-          successor=1.1.7-helper.1-rc.1
+          successor=1.1.7-helper.1
           CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$successor" -o "$fixtures/successor-dun" .
           candidate=1.1.6-helper.5
           case "$ARCH:$UPSTREAM_TAG" in

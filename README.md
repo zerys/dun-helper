@@ -1,6 +1,6 @@
 # dun-helper
 
-dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、Alpine OpenRC、LXC 和 Podman。`helper` 是维护分支。各环境使用 `dun` 命令和 `/etc/dun` 配置目录，服务分别由 systemd 或 OpenRC 管理。本分支整合了 [上游 v1.1.7](https://github.com/byJoey/dun/releases/tag/v1.1.7) 的 Shadowsocks 2022 和 Reality 伪装站、CF WS 空闲连接回收修复。下文区分了分支代码与 GitHub Latest 的安装方式。
+dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、Alpine OpenRC、LXC 和 Podman。`helper` 是维护分支。各环境使用 `dun` 命令和 `/etc/dun` 配置目录，服务分别由 systemd 或 OpenRC 管理。[正式版 v1.1.7-helper.1](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1) 整合了 [上游 v1.1.7](https://github.com/byJoey/dun/releases/tag/v1.1.7) 的 Shadowsocks 2022 和 Reality 伪装站、CF WS 空闲连接回收修复。
 
 ## 主要功能
 
@@ -12,7 +12,7 @@ dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、
 
 ### 可选的 Shadowsocks 2022
 
-**版本差异**　[已发布的 v1.1.6-helper.5](https://github.com/zerys/dun-helper/tree/v1.1.6-helper.5) 使用旧版多用户 SS2022。基于上游 v1.1.7 的版本改用单密码 `ss`。升级前请看[旧 SS 清理和回滚步骤](docs/upgrade.md#ss2022-升级与验证)，先备份并在旧版撤销相应授权和卸载旧 SS。未使用旧 SS 的服务器无需清理。
+**从 [v1.1.6-helper.5](https://github.com/zerys/dun-helper/tree/v1.1.6-helper.5) 升级前**，请检查是否使用过多用户 `ss2022`。新版沿用上游单密码 `ss`，旧版双密钥链接无法继续使用。使用过旧 SS 的服务器须先[备份、撤销旧授权并卸载旧 SS](docs/upgrade.md#在-helper5-备份并移除旧授权)，至少保留一个其他可用入站。仍需独立 SS 凭据时请保留 helper.5。
 
 运行 `dun` 选择上游第 `22` 项，或执行 `dun install ss`。可选 AES-128-GCM、AES-256-GCM 和 ChaCha20-Poly1305。SS 默认关闭，单独安装时需要确认风险，同一端口须同时支持 TCP 和 UDP。无需域名或 Cloudflare。双栈服务器会生成 IPv4 和 IPv6 节点，请确认公布的地址和端口都能从客户端访问。
 
@@ -22,22 +22,22 @@ dun-helper 是 byJoey/dun 的增强版，面向 Linux VPS，包括 Debian KVM、
 
 ## 安装和迁移
 
-正式版 `v1.1.6-helper.5` 提供 Linux amd64 和 arm64 二进制。尚未安装 dun 的服务器可使用 GitHub **Latest** 的安装器。以 root 身份在交互式终端运行。Alpine 可用默认 Shell 下载安装脚本。[正式发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5) · [Alpine 安装命令](docs/upgrade.md#alpine-openrc)
-
-试用候选版请执行 `dun upgrade install v1.1.7-helper.1-rc.1`。用过旧版多用户 SS 的服务器需先按指南清理旧授权和入站。[候选版发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1-rc.1) · [升级与验收](docs/upgrade.md#ss2022-升级与验证)
+正式版 `v1.1.7-helper.1` 提供 Linux amd64 和 arm64 二进制。尚未安装 dun 的服务器可使用 GitHub **Latest** 的安装器。以 root 身份在交互式终端运行。Alpine 可用默认 Shell 下载安装脚本。[正式发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1) · [Alpine 安装命令](docs/upgrade.md#alpine-openrc)
 
 ```bash
 bash <(curl -fsSL https://github.com/zerys/dun-helper/releases/latest/download/install.sh)
 ```
 
-已运行 `v1.1.6-helper.5-rc.1`、`v1.1.6-helper.4` 或其他兼容增强版的系统，可以检查并升级到正式版。更早的候选版或桥接版按升级指南选择路径。[升级条件](docs/upgrade.md#候选版与正式版)
+已安装 `v1.1.7-helper.1-rc.2` 或 `v1.1.7-helper.1-rc.1` 的服务器可直接升级，保留已有的单密码 SS、节点和订阅。运行 helper.5 的服务器请先核对[旧 SS 清理条件](docs/upgrade.md#ss2022-升级与验证)。从未启用旧 SS 的服务器可直接升级。[其他版本的升级条件](docs/upgrade.md#候选版与正式版)
 
 ```bash
 dun upgrade check
 dun upgrade latest
+dun version
+dun upgrade verify-data
 ```
 
-已发布的 helper.5 安装器可用 `--migrate` 迁移上游 `1.1.5` 和 `1.1.6`。迁移上游 `1.1.7` 需使用基于该版本的增强版安装器及二进制，原版单密码 SS 可继续使用。旧 Podman 版本先安装桥接版 `.8`。旧候选版 `v1.1.6-helper.1-rc.1` 的内置升级仅支持 systemd，运行它的 Alpine 使用引导升级。[原版迁移](docs/upgrade.md#从上游原版迁移) · [Podman 仓库迁移](docs/upgrade.md#从-podman-版本迁移) · [Alpine 引导升级](docs/upgrade.md#alpine-openrc)
+官方原版 dun `1.1.5`、`1.1.6` 或 `1.1.7` 使用正式版安装器的 `--migrate` 选项迁移。原版 `1.1.7` 已有的单密码 SS 可继续使用。旧 Podman 版本先安装桥接版 `.8`。旧候选版 `v1.1.6-helper.1-rc.1` 的内置升级仅支持 systemd，运行它的 Alpine 使用引导升级。[原版迁移](docs/upgrade.md#从上游原版迁移) · [Podman 仓库迁移](docs/upgrade.md#从-podman-版本迁移) · [Alpine 引导升级](docs/upgrade.md#alpine-openrc)
 
 安装器和自升级自动选择本机架构。项目继续处于稳定维护阶段，重点跟进上游兼容、安全修复和性能回归。`helper.4` 的订阅优化和生产验收范围见[性能优化报告](perf/optimization-report.md)与[生产验收记录](docs/upgrade.md#性能优化生产验收)。
 
@@ -263,7 +263,7 @@ dun route rm 2
 | 23 | Cloudflare NAT 回源管理，查看状态、启用、轮换密钥及停用 |
 | 24 | 用户管理，维护独立节点、订阅、有效期及远程 HTTPS API |
 
-上表适用于当前源码。已发布的 `v1.1.7-helper.1-rc.1` 中，22 是 NAT 回源，23 是用户管理，24 是 Shadowsocks 2022。[候选版菜单](https://github.com/zerys/dun-helper/blob/v1.1.7-helper.1-rc.1/README.md#菜单能做什么)
+上表适用于 `v1.1.7-helper.1` 正式版和 RC2。在 [RC1](https://github.com/zerys/dun-helper/blob/v1.1.7-helper.1-rc.1/README.md#菜单能做什么) 和 [v1.1.6-helper.5](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/README.md#菜单能做什么) 中，22 是 NAT 回源，23 是用户管理，24 是 Shadowsocks 2022。
 
 ## 常见问题
 

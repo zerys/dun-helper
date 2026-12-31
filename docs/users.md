@@ -1,6 +1,6 @@
 # 多用户管理与 HTTPS API
 
-本文适用于当前源码。已发布的 `v1.1.7-helper.1-rc.1` 和 helper.5 通过第 23 项进入用户管理。从正式版 helper.5 升级前，请先阅读[迁移步骤](upgrade.md#ss2022-升级与验证)。仍使用 helper.5 时请参考[该版的 SS2022 多用户说明](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/users.md#ss2022-授权)。
+本文适用于正式版 [`v1.1.7-helper.1`](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1)。RC2 和 RC1 可直接执行 `dun upgrade latest`，保留已有用户、授权、有效期和单密码 SS。用户管理在正式版和 RC2 的主菜单第 `24` 项，在 RC1 和 `v1.1.6-helper.5` 的第 `23` 项。
 
 在 root 终端运行 `dun`，进入 `24. 用户管理`。这里可查看账号、添加用户、切换启用状态、删除用户、调整有效期和协议、获取节点及订阅，以及管理远程 API。
 
@@ -47,13 +47,13 @@ dun user delete alice
 
 ### SS2022 授权
 
-上游 SS2022 入站使用一个共享密码。**只有受保护的默认账号 `dun` 的节点和原订阅会包含 SS2022。** 管理员可执行 `dun install ss` 安装，执行 `dun remove ss` 卸载。
+上游 SS2022 入站使用一个共享密码。**只有受保护的默认账号 `dun` 的节点和原订阅会包含 SS2022。** 管理员可选择主菜单 `22` 或执行 `dun install ss` 安装，执行 `dun remove ss` 卸载。
 
 - 用 `dun links`、`dun user links dun` 或通过认证的 API 请求 `{"action":"links","user":"default"}` 可查看默认账号的链接。共享密码和服务器公网 IP 都会出现在节点信息中。请勿把默认账号的链接、二维码或订阅分发给其他用户。
 - 用户管理中的 `status` 展示可管理的协议。选择 `all` 或新增用户时省略协议列表，均不会授予 SS2022。普通用户的单独链接和独立订阅不含 SS 节点。CLI 和 API 的协议列表都拒绝 `ss` 及 `ss2022`。
 - 禁用、删除某个用户或等待账号到期都无法撤销其通过其他途径取得的共享密码。密码泄露时，使用主菜单 `11` 重置 SS 密码，并在所有使用该节点的客户端刷新默认订阅或重新导入节点。
 
-从 helper.5 多用户 SS2022 升级前，请在旧版本完成[备份和授权清理](upgrade.md#ss2022-升级与验证)。旧密钥不会自动转换为共享密码。
+使用过 [helper.5 多用户 SS2022](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/users.md#ss2022-授权) 时，请先在旧版[备份、撤销旧授权并卸载旧 SS](upgrade.md#在-helper5-备份并移除旧授权)。已禁用和已过期的账号也需核对。旧密钥不会自动转换为共享密码。仍需独立 SS 凭据时请保留 helper.5。
 
 ### 有效期
 

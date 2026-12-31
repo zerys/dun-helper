@@ -145,6 +145,12 @@ func TestOpenRCIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Running a standalone download must not replace the original program
+	// ahead of the migration preflight or write any link credentials.
+	if out, err := run("", successor, "links"); err == nil || !bytes.Contains(out, []byte("--migrate")) ||
+		!bytes.Equal(readFixture(selfPath), readFixture(upstream)) || exists(linksPath) {
+		t.Fatal("standalone binary bypassed the installed program before migration")
+	}
 	invoke(candidate, "upgrade", "migrate-upstream")
 	candidateVersion := strings.TrimSpace(invoke(selfPath, "version"))
 	if !strings.HasPrefix(candidateVersion, "dun-helper ") {

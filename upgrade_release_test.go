@@ -98,8 +98,9 @@ func TestLatestUpgradeUsesOnlyBridgeWithoutStableHelper(t *testing.T) {
 
 func TestLatestUpgradePromotesHelperCandidate(t *testing.T) {
 	const armAsset = "dun-linux-arm64"
-	for _, line := range []string{"v1.1.6-helper.4", "v1.1.6-helper.5"} {
-		candidate := fixtureUpgradeRelease(line+"-rc.1", armAsset)
+	for _, tag := range []string{"v1.1.6-helper.4-rc.1", "v1.1.6-helper.5-rc.1", "v1.1.7-helper.1-rc.1", "v1.1.7-helper.1-rc.2"} {
+		line, _, _ := strings.Cut(tag, "-rc.")
+		candidate := fixtureUpgradeRelease(tag, armAsset)
 		stable := fixtureUpgradeRelease(line, armAsset)
 		older := fixtureUpgradeRelease("v1.1.6-helper.3", armAsset)
 		current := mustUpgradeVersion(t, candidate.TagName)

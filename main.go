@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	mrand "math/rand/v2"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -54,32 +56,61 @@ func usage() {
 `, productName, version)
 }
 
-// 把自己装到 /usr/local/bin/dun；先写临时文件再改名，正在运行的服务不受影响
-func installSelf() {
-	exe, err := os.Executable()
-	if err != nil || exe == selfPath {
-		return
-	}
+// 仅在首次安装时发布副本。通过同一文件的其他路径启动时沿用已有安装。
+func installSelf(exe, target string) error {
 	src, err := os.Open(exe)
 	if err != nil {
-		return
+		return err
 	}
 	defer src.Close()
-	dst, err := os.OpenFile(selfPath+".new", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+	info, err := src.Stat()
 	if err != nil {
-		return
+		return err
 	}
-	io.Copy(dst, src)
-	dst.Close()
-	os.Rename(selfPath+".new", selfPath)
+	existing := errors.New("已有 dun 安装，请使用已安装的 dun upgrade 或安装器 --migrate")
+	if installed, err := os.Lstat(target); err == nil {
+		if os.SameFile(info, installed) {
+			return nil
+		}
+		return existing
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	dst, err := os.CreateTemp(filepath.Dir(target), ".dun-install-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(dst.Name())
+	n, err := io.Copy(dst, src)
+	if err == nil && n != info.Size() {
+		err = io.ErrUnexpectedEOF
+	}
+	if err == nil {
+		err = dst.Chmod(0755)
+	}
+	if err == nil {
+		err = dst.Sync()
+	}
+	if err := errors.Join(err, dst.Close()); err != nil {
+		return err
+	}
+	// 如有并发安装先完成，Link 会失败并保留对方的文件。
+	err = os.Link(dst.Name(), target)
+	if errors.Is(err, os.ErrExist) {
+		return existing
+	}
+	return err
 }
 
 func firstSetup() *State {
+	st := loadState()
+	if err := installSelf("/proc/self/exe", selfPath); err != nil {
+		die("无法安装 dun：%v", err)
+	}
 	os.MkdirAll(baseDir, 0700)
 	os.Chmod(baseDir, 0700)
 	ensureCA()
-	installSelf()
-	st := loadState()
 	if !exists(sbBin) {
 		sbInstall("")
 	}

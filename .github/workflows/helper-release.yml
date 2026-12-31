@@ -170,6 +170,47 @@ jobs:
 
           [配置、部署、验证与回滚](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/podman-nat.md)
           EOF
+          if [[ "$GITHUB_REF_NAME" == v1.1.7-helper.1 ]]; then
+            cat > release-notes.md <<'EOF'
+          本次正式版基于通过验收的 [RC2](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1-rc.2)，跟进 [byJoey/dun v1.1.7](https://github.com/byJoey/dun/releases/tag/v1.1.7) 的 Shadowsocks 2022 和空闲连接回收修复。使用 Go 1.26.12 构建 Linux amd64 和 arm64 静态二进制，支持 systemd 和 OpenRC。
+
+          ## 升级前请核对 SS 版本
+
+          - **RC2、RC1** 可直接升级。已有单密码 SS 的端口、密码与链接继续有效，无需重建节点或重新配置 NAT。
+          - **v1.1.6-helper.5 及其候选版** 若使用过多用户 SS2022，请先[备份并在旧版清理授权及入站](https://github.com/zerys/dun-helper/blob/v1.1.7-helper.1/docs/upgrade.md#在-helper5-备份并移除旧授权)，至少保留一个其他入站。旧 SS 链接无法沿用。未使用旧 SS 的服务器可直接升级。
+          - **上游原版 1.1.5、1.1.6 和 1.1.7** 可使用[安装器迁移](https://github.com/zerys/dun-helper/blob/v1.1.7-helper.1/docs/upgrade.md#从上游原版迁移)。上游 1.1.7 已有的单密码 SS 可保留。
+
+          ## 菜单与账号
+
+          主菜单前 22 项沿用上游编号。第 22 项或 `dun install ss` 安装上游单密码 SS，用于中转落地。第 23 项管理 Cloudflare NAT 回源，第 24 项管理用户。第 19 项继续使用增强版安全升级和回滚流程。
+
+          SS 默认关闭。默认账号的 SS 链接包含服务器地址和共享密码，请妥善保管。普通用户的授权和独立订阅支持 Reality、CF WS、AnyTLS 和 Hysteria2。
+
+          ## RC2 后的修复
+
+          - 多个管理终端同时修改配置时，旧会话保存前会核对状态文件，防止重新写入已经撤销的密码。收到配置变更提示时请重新运行 `dun`。
+          - 在已有安装的主机上直接运行另一个下载的二进制，常规命令不会覆盖原程序。请通过内置升级或原版迁移入口安装。
+
+          ## 已安装增强版
+
+          ```sh
+          dun upgrade verify-data && dun upgrade latest
+          dun version
+          dun upgrade verify-data
+          dun upgrade list
+          ```
+
+          已启用 NAT 回源时再运行 `dun nat-origin status`。升级前请关闭其他旧版管理终端，升级后复测原节点和订阅。
+
+          ## 新机安装
+
+          ```bash
+          bash <(curl -fsSL https://github.com/zerys/dun-helper/releases/latest/download/install.sh)
+          ```
+
+          [升级与安全回滚](https://github.com/zerys/dun-helper/blob/v1.1.7-helper.1/docs/upgrade.md) · [用户与 HTTPS API](https://github.com/zerys/dun-helper/blob/v1.1.7-helper.1/docs/users.md) · [NAT 回源](https://github.com/zerys/dun-helper/blob/v1.1.7-helper.1/docs/podman-nat.md) · [上游许可](https://github.com/zerys/dun-helper/blob/v1.1.7-helper.1/LICENSE)
+          EOF
+          fi
           if [[ "$GITHUB_REF_NAME" == v1.1.7-helper.1-rc.1 ]]; then
             cat >> release-notes.md <<'EOF'
 

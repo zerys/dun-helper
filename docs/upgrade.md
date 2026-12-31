@@ -1,8 +1,8 @@
 # dun-helper 升级、迁移与回滚
 
-正式版 `v1.1.6-helper.5` 的迁移、自升级和回滚适用于 Linux amd64 及 arm64 的 systemd 和 OpenRC。旧候选版 `v1.1.6-helper.1-rc.1` 的内置迁移和自升级仅适用于 systemd。仓库由 `zerys/dun` 迁至 `zerys/dun-helper`，维护分支为 `helper`，部署继续使用 `dun` 和 `/etc/dun`。[性能优化生产验收](#性能优化生产验收) · [Alpine 使用说明](#alpine-openrc) · [上游项目](https://github.com/byJoey/dun)
+正式版 [`v1.1.7-helper.1`](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1) 的迁移、自升级和回滚适用于 Linux amd64 及 arm64 的 systemd 和 OpenRC。旧候选版 `v1.1.6-helper.1-rc.1` 的内置迁移和自升级仅适用于 systemd。仓库由 `zerys/dun` 迁至 `zerys/dun-helper`，维护分支为 `helper`，部署继续使用 `dun` 和 `/etc/dun`。[性能优化生产验收](#性能优化生产验收) · [Alpine 使用说明](#alpine-openrc) · [上游项目](https://github.com/byJoey/dun)
 
-GitHub [Latest](https://github.com/zerys/dun-helper/releases/latest) 提供正式版 `v1.1.6-helper.5`。[候选版 `v1.1.7-helper.1-rc.1`](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1-rc.1) 基于上游 `v1.1.7`，提供单密码 SS。试用前请阅读 [SS2022 升级与验证](#ss2022-升级与验证)。需要多用户 SS2022 的服务器请继续使用 helper.5。
+从 `v1.1.7-helper.1-rc.2` 或 `v1.1.7-helper.1-rc.1` 可[直接升级至正式版](#候选版与正式版)。如果在 `v1.1.6-helper.5` 或其候选版中使用过多用户 SS2022，请先阅读[旧 SS 清理步骤](#在-helper5-备份并移除旧授权)。仍需独立 SS 凭据的服务器请继续使用 helper.5。
 
 ## 从 Podman 版本迁移
 
@@ -12,12 +12,12 @@ GitHub [Latest](https://github.com/zerys/dun-helper/releases/latest) 提供正�
 
 ## 从上游原版迁移
 
-**当前正式版**　helper.5 的迁移入口适用于由 systemd 或 OpenRC 管理的上游官方 `1.1.5` 或 `1.1.6` 安装。迁移会校验发行资产和本机上游二进制，备份原版及本地配置，然后原子替换 dun 二进制并重启 dun 服务。继续使用现有 sing-box、端口和域名、证书、节点凭据及订阅。先确认原有节点和订阅可用。以下示例用于 Debian 等 Linux amd64 和 arm64 的 systemd 环境，安装器自动选择架构。[历史 ARM64 候选版验收](#双架构候选版试用与验收) · [OpenRC 迁移命令](#alpine-openrc)
+正式版安装器支持由 systemd 或 OpenRC 管理的上游官方 `1.1.5`、`1.1.6` 和 `1.1.7`。迁移会校验发行资产和本机上游二进制，备份原版及本地配置，然后原子替换 dun 二进制并重启 dun 服务。继续使用现有 sing-box、端口和域名、证书、节点凭据及订阅。先确认原有节点和订阅可用。以下示例用于 Debian 等 Linux amd64 和 arm64 的 systemd 环境，安装器自动选择架构。[历史 ARM64 候选版验收](#双架构候选版试用与验收) · [OpenRC 迁移命令](#alpine-openrc)
 
 ```bash
 dun version
 systemctl is-active dun.service dun-sb.service
-bash <(curl -fsSL https://github.com/zerys/dun-helper/releases/download/v1.1.6-helper.5/install.sh) --migrate v1.1.6-helper.5
+bash <(curl -fsSL https://github.com/zerys/dun-helper/releases/download/v1.1.7-helper.1/install.sh) --migrate v1.1.7-helper.1
 dun version
 systemctl is-active dun.service dun-sb.service
 dun upgrade verify-data
@@ -25,15 +25,15 @@ dun user status
 dun upgrade list
 ```
 
-从上游 `1.1.6` 迁移前应显示 `dun 1.1.6`，迁移成功后应显示 `dun-helper 1.1.6-helper.5`。两次服务检查都应输出两行 `active`，迁移后的数据检查应输出 `dun upgrade data OK`。`dun user status` 应能识别受保护的默认账号。用原客户端通过原节点传输实际流量并刷新原订阅。`dun upgrade list` 会列出已保留的原版回滚备份。[原版回滚条件](#失败与回滚)
+迁移前 `dun version` 应显示原版版本号，例如 `dun 1.1.7`。迁移成功后应显示 `dun-helper 1.1.7-helper.1`。两次服务检查都应输出两行 `active`，迁移后的数据检查应输出 `dun upgrade data OK`。`dun user status` 应能识别受保护的默认账号。用原客户端通过原节点传输实际流量并刷新原订阅。`dun upgrade list` 会列出已保留的原版回滚备份。[原版回滚条件](#失败与回滚)
 
 ### 上游原版 1.1.7
 
-候选版安装器支持官方 `1.1.7`、`1.1.6` 和 `1.1.5`。从官方 `1.1.7` 迁移时，请按以下步骤显式选择候选标签。systemd 和 OpenRC 均可使用。
+原版 `1.1.7` 可以使用上面的正式版迁移命令。在没有 Bash 的系统上，也可用下列命令下载同一版本的安装器，适用于 systemd 和 OpenRC。
 
 ```sh
 dun version
-tag=v1.1.7-helper.1-rc.1
+tag=v1.1.7-helper.1
 curl -fsSLo install.sh "https://github.com/zerys/dun-helper/releases/download/$tag/install.sh" &&
   sh install.sh --migrate "$tag"
 ```
@@ -42,25 +42,29 @@ curl -fsSLo install.sh "https://github.com/zerys/dun-helper/releases/download/$t
 
 ## 候选版与正式版
 
-桥接版起的自升级器从 `zerys/dun-helper` 获取发行版。`dun upgrade latest` 选择当前架构可用的正式版。有兼容桥接版时可作为回退选项。候选版需使用 `dun upgrade install VERSION` 明确指定标签。GitHub **Latest** 为双架构正式版 `v1.1.6-helper.5`。[正式发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5)
+桥接版起的自升级器从 `zerys/dun-helper` 获取发行版。`dun upgrade latest` 选择当前架构可用的正式版。有兼容桥接版时可作为回退选项。候选版需使用 `dun upgrade install VERSION` 明确指定标签。GitHub **Latest** 为双架构正式版 `v1.1.7-helper.1`。[正式发布页](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1)
 
-运行 `v1.1.6-helper.5-rc.1`、`v1.1.6-helper.4` 或兼容正式版的系统可在 root 终端升级。运行 `v1.1.6-helper.2-rc.1` 的 amd64 systemd 或 OpenRC 系统，以及运行桥接版 `.8` 或 `v1.1.6-helper.1-rc.1` 的 amd64 systemd 系统，也可使用此流程。运行 `v1.1.6-helper.1-rc.1` 的 Alpine 使用下方引导流程。[Alpine 引导升级](#alpine-openrc)
+[RC2](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1-rc.2) 和 [RC1](https://github.com/zerys/dun-helper/releases/tag/v1.1.7-helper.1-rc.1) 已使用上游单密码 SS，可保留现有端口、密码与链接。正式版沿用 RC2 编号，`22` 安装 SS，`23` 管理 NAT 回源，`24` 管理用户。RC1 的 `22` 管理 NAT 回源，`23` 管理用户，`24` 安装 SS。
+
+运行 `v1.1.6-helper.5` 或 `v1.1.6-helper.5-rc.1` 时，请先[核对旧 SS 授权和入站](#ss2022-升级与验证)。`v1.1.6-helper.4` 及其他兼容正式版也可执行下列命令。更早的 amd64 版本中，`v1.1.6-helper.2-rc.1` 支持 systemd 和 OpenRC，桥接版 `.8` 和 `v1.1.6-helper.1-rc.1` 仅支持 systemd。使用 Alpine 的 `v1.1.6-helper.1-rc.1` 需先[引导升级](#alpine-openrc)。
 
 ```sh
 dun upgrade check
 dun upgrade latest
 dun version
 dun upgrade verify-data
+dun upgrade list
 ```
 
 升级前后分别检查两个服务，使用 systemd 的 `systemctl is-active dun.service dun-sb.service` 或 OpenRC 的 `rc-service dun status` 和 `rc-service dun-sb status`。已启用 NAT 回源时，执行 `dun nat-origin status` 并用原客户端复测。已启用管理 API 时，执行 `dun api status`，再用原 Token 发起一个只读请求。[发行列表](https://github.com/zerys/dun-helper/releases) · [新机安装](../README.md#安装和迁移)
 
 ## SS2022 升级与验证
 
-此节用于从 helper.5 迁往基于上游 `1.1.7` 的新版本。仍在使用 [helper.5 正式版](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5) 时，可查阅[该版的升级和验证指南](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/upgrade.md#ss2022-升级与验证)。
+升级到 `v1.1.7-helper.1` 前，按现有版本判断是否需要清理旧授权。仍在使用 [helper.5 正式版](https://github.com/zerys/dun-helper/releases/tag/v1.1.6-helper.5) 时，可查阅[该版的升级和验证指南](https://github.com/zerys/dun-helper/blob/v1.1.6-helper.5/docs/upgrade.md#ss2022-升级与验证)。
 
 | 现有部署 | 升级前的处理 |
 | --- | --- |
+| `v1.1.7-helper.1-rc.2` 或 `v1.1.7-helper.1-rc.1` | 直接[升级并检查原有服务](#升级并检查原有服务)，无需卸载或重装 SS |
 | 从未启用过 helper.5 的 SS2022 | 直接[升级并检查原有服务](#升级并检查原有服务) |
 | helper.5 或 helper.5-rc.1 安装过多用户 SS2022 | 先备份，在旧版本撤销所有额外用户的 `ss2022` 授权，卸载旧 SS2022。即使已经卸载，也要检查残留授权 |
 | 上游官方 `1.1.7` 已有单密码 SS | 使用[原版迁移入口](#上游原版-117)，保留原 SS 配置 |
@@ -98,16 +102,16 @@ df -h /root
 
 ### 升级并检查原有服务
 
-使用以下命令指定候选标签。`dun upgrade latest` 只选择正式版。
+在 root 终端运行以下命令。`dun upgrade latest` 只选择正式版。如需固定本次版本，可将最后一行换为 `dun upgrade install v1.1.7-helper.1`。
 
 ```sh
 dun version
 dun upgrade verify-data
 dun user status
-dun upgrade install v1.1.7-helper.1-rc.1
+dun upgrade latest
 ```
 
-安装成功后核对版本与目标标签一致，数据检查应输出 `dun upgrade data OK`。记下本次升级生成的原版本备份 ID。
+安装本版后，`dun version` 应显示 `dun-helper 1.1.7-helper.1`，数据检查应输出 `dun upgrade data OK`。记下本次升级生成的原版本备份 ID。
 
 ```sh
 dun version
@@ -120,15 +124,15 @@ systemd 使用 `systemctl is-active dun.service dun-sb.service`，OpenRC 分别�
 
 ### 验证 SS2022
 
-上游 SS 默认关闭，`dun install all` 不会安装它。若确需使用，执行 `dun install ss`，阅读风险提示后确认。该协议没有 TLS 伪装，节点会显示服务器公网 IP。请确认同一端口可用 TCP 和 UDP，NAT 需要同时转发两种协议。卸载使用 `dun remove ss`。
+上游 SS 默认关闭，`dun install all` 不会安装它。已有 SS 的服务器可直接验证。新装时，选择主菜单 `22` 或执行 `dun install ss`，阅读风险提示后确认。该协议没有 TLS 伪装，节点会显示服务器公网 IP。请确认同一端口可用 TCP 和 UDP，NAT 需要同时转发两种协议。卸载使用 `dun remove ss`。
 
 1. 在可信终端执行 `dun links` 查看默认账号节点。原版 `1.1.7` 迁入的 SS 可用原客户端验收。由 helper.5 切换后需重新导入新节点或刷新默认订阅，旧的双密钥链接无法使用。
 2. 用支持所选加密方式的客户端验证 TCP 和 UDP 真实流量。双栈时核对 IPv4、IPv6 节点及端口。已有 Reality 或 WS 站点时刷新默认订阅。混合协议下 Clash 的自动选择组会排除 SS，纯 SS 时仍可选择 SS 节点。
-3. 进入主菜单「用户管理」，选择 `8. 设置可用协议`，确认列表只展示可授权的多用户协议。检查普通用户的单独链接和独立订阅，确认只含原有授权协议。**任何持有 SS 共享密码的人都能使用此入站。** 请勿分发默认账号的订阅或链接。[用户权限说明](users.md#ss2022-授权)
+3. 进入主菜单 `24. 用户管理`，选择 `8. 设置可用协议`，确认列表只展示可授权的多用户协议。检查普通用户的单独链接和独立订阅，确认只含原有授权协议。**任何持有 SS 共享密码的人都能使用此入站。** 请勿分发默认账号的订阅或链接。[用户权限说明](users.md#ss2022-授权)
 
 ### 需要回滚时
 
-先运行 `dun upgrade list`，核对目标备份。若新版已安装上游 SS，回滚到 helper.5 或更早的定制版前，需先备份并保留至少一个其他可用入站，再用新版的 `dun remove ss` 卸载。保留上游 SS 时，回滚到无法识别它的版本会被阻止。另有上游 `1.1.7` 迁移备份时，也会阻止切换到无法读取该备份的旧定制版。
+先运行 `dun upgrade list`，核对目标备份。回滚到 `v1.1.7-helper.1-rc.2` 或 `v1.1.7-helper.1-rc.1` 时可保留单密码 SS。若新版已安装上游 SS，回滚到 helper.5 或更早的定制版前，需先备份并保留至少一个其他可用入站，再用新版的 `dun remove ss` 卸载。保留上游 SS 时，回滚到无法识别它的版本会被阻止。另有上游 `1.1.7` 迁移备份时，也会阻止切换到无法读取该备份的旧定制版。
 
 将 `BACKUP-ID` 替换为本次升级前的定制版备份 ID。回到上游原版时按[原版回滚条件](#失败与回滚)操作。
 
@@ -296,13 +300,15 @@ curl -fsSLo install.sh https://github.com/zerys/dun-helper/releases/latest/downl
 sh install.sh
 ```
 
-已运行官方原版 `1.1.5` 或 `1.1.6` 时，先确认服务及原客户端连接正常，再执行迁移。迁移后核对原有节点、订阅和默认账号。原版 `1.1.7` 请使用[候选版迁移入口](#上游原版-117)。
+已运行官方原版 `1.1.5`、`1.1.6` 或 `1.1.7` 时，先确认服务及原客户端连接正常，再执行迁移。迁移后核对原有节点、订阅和默认账号。原版 `1.1.7` 已安装 SS 时请[复测 TCP 和 UDP](#验证-ss2022)。
 
 ```sh
 dun version
 rc-service dun status
 rc-service dun-sb status
 sh install.sh --migrate
+dun version
+dun upgrade verify-data
 dun user status
 dun upgrade list
 ```
@@ -343,7 +349,7 @@ rc-update show default
 dun upgrade verify-data
 ```
 
-验收迁移回滚时，在增加增强版配置前，从 `dun upgrade list` 选出原版备份 ID，执行 `dun upgrade rollback BACKUP-ID`，再检查版本、两个服务及原客户端。已运行 `v1.1.6-helper.5-rc.1`、`v1.1.6-helper.4` 或兼容正式版的系统可用 `dun upgrade latest` 检查并安装正式更新。
+验收迁移回滚时，在增加增强版配置前，从 `dun upgrade list` 选出原版备份 ID，执行 `dun upgrade rollback BACKUP-ID`，再检查版本、两个服务及原客户端。已运行增强版的服务器按[版本说明](#候选版与正式版)使用内置升级器。
 
 用户管理、有效期、订阅和 HTTPS API 在两种服务管理器下使用相同命令。NAT 自动配置使用 `/etc/conf.d/dun` 读取受保护的回源环境文件。已有自定义 OpenRC 配置时，自动配置会停止并提示。已启用 NAT 的测试机在升级后运行 `dun nat-origin status`，并用原客户端复测 WebSocket 节点。[NAT 自动配置](podman-nat.md#自动配置)
 
@@ -353,4 +359,4 @@ dun upgrade verify-data
 
 使用仓库的 Actions Token 自动创建 PR 需要在 **Settings → Actions → General → Workflow permissions** 启用 **Allow GitHub Actions to create and approve pull requests**。分支规则还需允许该工作流向 `main` 快进及创建 `sync/upstream-*` 分支。维护者审核 PR 后，选用 **Create a merge commit** 手动合并，以保留上游提交历史，再删除已合入的临时同步分支。候选版标签及正式发布由维护者按验收结果单独决定。
 
-项目在 `v1.1.6-helper.5` 发布后继续稳定维护。上游同步仍按上述流程准备集成 PR。
+项目在 `v1.1.7-helper.1` 发布后继续稳定维护。上游同步仍按上述流程准备集成 PR。

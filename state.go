@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"os"
@@ -141,6 +142,9 @@ type Rule struct {
 }
 
 type State struct {
+	// In-memory only. A menu can stay open across another process's credential reset.
+	diskHash [sha256.Size]byte
+
 	IP4       string      `json:"ip4,omitempty"`
 	IP6       string      `json:"ip6,omitempty"`
 	PortMode  string      `json:"port_mode,omitempty"` // direct 或 mapped，旧版 nat 只反映地址是否一致
@@ -170,15 +174,23 @@ func loadState() *State {
 }
 
 func loadStateStrict() (*State, error) {
-	st := &State{}
-	data, err := os.ReadFile(statePath)
+	return loadStateFile(statePath)
+}
+
+func loadStateFile(path string) (*State, error) {
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return st, nil
+		return &State{}, nil
 	}
 	if err != nil {
 		return nil, errors.New("无法读取有效的 dun 状态文件")
 	}
-	return decodeState(data)
+	st, err := decodeState(data)
+	if err != nil {
+		return nil, err
+	}
+	st.diskHash = sha256.Sum256(data)
+	return st, nil
 }
 
 func decodeState(data []byte) (*State, error) {
@@ -205,16 +217,29 @@ func (s *State) save() {
 		die("%v", err)
 	}
 	defer unlock()
-	if err := s.saveLocked(); err != nil {
+	if err := s.saveLocked(statePath); err != nil {
 		die("%v", err)
 	}
 }
 
-func (s *State) saveLocked() error {
+// Both direct saves and applyAll hold the configuration lock through this
+// comparison and the atomic replacement. A zero hash means no file existed.
+func (s *State) saveLocked(path string) error {
+	var current [sha256.Size]byte
+	previous, err := os.ReadFile(path)
+	if err == nil {
+		current = sha256.Sum256(previous)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return errors.New("无法核对当前 dun 状态文件，未保存")
+	}
+	if current != s.diskHash {
+		return errors.New("dun 配置已被其他操作更改，未保存本次修改，请重新运行 dun")
+	}
 	data, err := json.MarshalIndent(s, "", "  ")
-	if err != nil || writeNATOriginFile(statePath, data, 0600) != nil {
+	if err != nil || writeNATOriginFile(path, data, 0600) != nil {
 		return errors.New("无法保存 dun 状态文件")
 	}
+	s.diskHash = sha256.Sum256(data)
 	return nil
 }
 

@@ -41,7 +41,9 @@ stat -c '%U:%G %a %n' /usr/local/bin/dun
 
 ## 下载、校验和备份
 
-旧 Podman 定制版可用以下步骤安装已发布的桥接版 `v1.1.5-podman.8`，用于接入新仓库。在 root shell 中执行并记下显示的备份目录。已有上游原版节点时，使用原版迁移流程。[仓库迁移与版本选择](upgrade.md#从-podman-版本迁移) · [原版迁移](upgrade.md#从上游原版迁移)
+**已运行 dun-helper 的服务器请跳过下面的桥接版安装。** `v1.1.7-helper.1` 的 RC2 和 RC1 可直接执行 `dun upgrade latest`。用过 helper.5 多用户 SS 的服务器须先[备份并清理旧 SS](upgrade.md#在-helper5-备份并移除旧授权)。已启用的 NAT 回源可保持启用，升级后执行 `dun nat-origin status`，核对 TLS、Cloudflare 规则和 WebSocket 101，无需重新执行 `setup`。
+
+以下步骤仅供 `v1.1.5-podman.7` 或更早的 Podman 定制版安装桥接版 `v1.1.5-podman.8`，用于接入新仓库。在 root shell 中执行并记下显示的备份目录。已有上游原版节点时，使用原版迁移流程。[仓库迁移与版本选择](upgrade.md#从-podman-版本迁移) · [原版迁移](upgrade.md#从上游原版迁移)
 
 ```sh
 (
@@ -108,11 +110,11 @@ systemctl restart dun.service
 systemctl is-active dun.service dun-sb.service
 ```
 
-**已启用 NAT 回源时**，保留 `/etc/dun/nat-origin.env`、systemd drop-in 和 `/etc/dun/nat-origin/` 中的证书、密钥与 `automation.json`。重启后直接查看状态及健康检查，继续使用现有 Cloudflare 规则。`.6` 及以上可在主菜单 `19` 进行定制版自升级。 [定制版自升级](upgrade.md) · [用户数据与回滚](users.md#升级与回滚)
+**已启用 NAT 回源时**，保留 `/etc/dun/nat-origin.env`、systemd drop-in 和 `/etc/dun/nat-origin/` 中的证书、密钥与 `automation.json`。重启后直接查看状态及健康检查，继续使用现有 Cloudflare 规则。确认已运行桥接版 `.8` 后，可从主菜单 `19` 升级到正式版。 [定制版自升级](upgrade.md) · [用户数据与回滚](users.md#升级与回滚)
 
 ## 交互式管理
 
-以 root 身份运行 `dun`，进入主菜单「Cloudflare NAT 回源管理」。当前源码中为第 23 项，`v1.1.7-helper.1-rc.1` 中为第 22 项。入口旁的「已启用」「未启用」或「配置异常」来自本地配置。二级菜单显示 WS 域名、配置的 NAT 网关、证书状态和到期时间，以及当前菜单会话内最近一次健康检查结果。回源 SSL 模式以主动检查结果为准。初次进入时，健康检查和回源模式可能显示尚未确认。
+以 root 身份运行 `dun`，进入主菜单「Cloudflare NAT 回源管理」。`v1.1.7-helper.1` 正式版和 RC2 使用第 `23` 项，RC1 和 `v1.1.6-helper.5` 使用第 `22` 项。入口旁的「已启用」「未启用」或「配置异常」来自本地配置。二级菜单显示 WS 域名、配置的 NAT 网关、证书状态和到期时间，以及当前菜单会话内最近一次健康检查结果。回源 SSL 模式以主动检查结果为准。初次进入时，健康检查和回源模式可能显示尚未确认。
 
 | 选项 | 操作 | 对应命令 |
 | --- | --- | --- |

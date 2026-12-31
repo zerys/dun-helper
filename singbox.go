@@ -239,7 +239,7 @@ func applyAll(st *State) {
 			die("%v", err)
 		}
 	}
-	if err := st.saveLocked(); err != nil {
+	if err := st.saveLocked(statePath); err != nil {
 		die("%v", err)
 	}
 	managed := hasUsers || exists(store.expiryStop)
